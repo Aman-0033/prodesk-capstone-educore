@@ -225,7 +225,7 @@ export function CourseListView({ initialInstructorId }: CourseListViewProps) {
               No courses created yet
             </h3>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Start building your course catalog. Create a draft course, design sections, and upload lesson materials.
+              You haven&apos;t created a course yet. Start building your first course.
             </p>
           </div>
           <Button asChild variant="primary" size="md">

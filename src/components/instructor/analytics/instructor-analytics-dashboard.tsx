@@ -135,7 +135,7 @@ export function InstructorAnalyticsDashboard() {
         </div>
 
         {/* Date Filter Segmented Controls */}
-        <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800/80 p-1 rounded-xl self-start md:self-auto border border-gray-200/80 dark:border-gray-700/60">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-gray-100 dark:bg-gray-800/80 p-1 rounded-xl self-start md:self-auto border border-gray-200/80 dark:border-gray-700/60 max-w-full">
           <Calendar className="w-4 h-4 text-gray-400 ml-2 mr-1 hidden sm:block" />
           {filterOptions.map((opt) => (
             <button
@@ -637,10 +637,10 @@ export function InstructorAnalyticsDashboard() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
+                <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
                   {hasEnrollments
                     ? "Enrollments found but no lessons tracked."
-                    : "No learner enrollments registered yet."}
+                    : "Analytics will appear when learners enroll in your courses."}
                 </div>
               )}
             </div>
@@ -688,8 +688,8 @@ export function InstructorAnalyticsDashboard() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
-                  No active learners enrolled to aggregate completion brackets.
+                <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
+                  Analytics will appear when learners enroll in your courses.
                 </div>
               )}
             </div>

@@ -273,7 +273,7 @@ export function CourseCatalogView() {
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {hasActiveFilters
-                ? "No published courses match your current search and filter criteria. Try clearing filters."
+                ? "No courses match your search. Try adjusting your filters."
                 : "There are currently no published courses available in the catalog. Check back soon!"}
             </p>
           </div>
@@ -339,8 +339,8 @@ function CourseCatalogCard({ course, formatDuration }: CourseCatalogCardProps) {
               course.level === "advanced"
                 ? "danger"
                 : course.level === "intermediate"
-                ? "warning"
-                : "default"
+                  ? "warning"
+                  : "default"
             }
             className="capitalize text-xs font-medium shadow-xs"
           >

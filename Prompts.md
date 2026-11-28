@@ -326,4 +326,68 @@ Core Requirements:
    - Playwright E2E: 5/5 route protection and form verification tests passing.
    - Next.js Production Build: Successfully compiled and generated production bundles.
 
+---
+
+## Prompt 13 — Sprint 16 Phase 5: AI Injection & UX Polish (Track A — Frontend Specialist)
+
+**Purpose:** Deliver mobile responsiveness (P0), server-secure EduCore AI Practice Quiz Generator via `@google/genai` (P1), and UX polish with `sonner` toasts, skeletons, and branded empty states (P2).
+
+```text
+Act as a Principal Frontend Engineer specializing in Next.js, React, TypeScript, responsive design, and secure AI integrations.
+Project: EduCore Enterprise LMS.
+Current production release commit: f673889.
+Work branch: sprint-16-ai-polish.
+Strict code freeze in effect:
+- No new macro-features or product modules.
+- No new database tables, migrations, or production RLS changes.
+- No client-side Gemini API keys (NEXT_PUBLIC_GEMINI_API_KEY is strictly forbidden).
+- No automated commits, pushes, or deployments without explicit user approval.
+
+Core Deliverables:
+1. Phase 1 — Mobile Responsiveness (P0):
+   - Comprehensive audit across 320px, 360px, 393px, 430px, 768px, 1024px, 1440px.
+   - Accessible mobile hamburger navigation in MainHeader and InstructorHeader (aria-expanded, aria-controls, Escape key, role-aware, body scroll clip).
+   - Responsive curriculum drawer in LearningWorkspace with backdrop overlay.
+   - Modal dialog max-height clamp and overflow-y scroll for mobile viewports.
+   - Overflow-x isolation on data tables, KPI grids, and charts.
+2. Phase 2 — AI Injection (P1):
+   - EduCore AI Practice Quiz Generator in Learning Workspace.
+   - Official Google Gen AI SDK (@google/genai) executing exclusively on the server.
+   - Next.js Server Action with Zod input validation, authenticated session checks, enrollment/ownership authorization.
+   - Content resolution from database only; text bounded to 4000 characters; system instruction enforcing strict factual adherence.
+   - 30-second in-memory cooldown per user.
+   - Structured JSON generation (exactly 5 multiple choice questions, 4 options, correctAnswerIndex 0..3, explanation) validated via Zod before client return.
+   - Ephemeral client-only memory state (no database tables or progress mutations).
+3. Phase 3 — UX Polish (P2):
+   - Sonner toasts across all mutation flows (course/lesson CRUD, cover uploader, enrollments, progress, quiz).
+   - Tailwind pulse loading skeletons for async states.
+   - Branded empty states across course catalog, dashboards, and analytics.
+4. Testing & Verification:
+   - Comprehensive unit tests (13 tests in quiz.test.mjs covering schemas, parsing, cooldown, scoring, security bounds).
+   - Playwright E2E tests covering hamburger menu, viewports, empty states, and practice quiz flow.
+   - Full suite passing: tsc --noEmit, eslint, node --test, next build, playwright test.
+```
+
+**Decisions recorded:**
+1. **Mobile Navigation & Viewport Hardening:**
+   - Upgraded `MainHeader` and `InstructorHeader` with mobile hamburger toggles, keyboard accessibility (Escape key dismiss), proper ARIA semantics (`aria-expanded`, `aria-controls`), and backdrop dismiss.
+   - In `LearningWorkspace`, replaced fixed desktop sidebar with a responsive mobile drawer (overlay backdrop, close button, active lesson auto-dismiss) while preserving the persistent desktop view at `lg:` breakpoints.
+   - Updated `src/components/ui/modal.tsx` with dynamic viewport bounding (`max-h-[calc(100dvh-2rem)] flex flex-col`) and scrollable content containers (`overflow-y-auto`) to guarantee zero overflow on 320px/360px devices.
+   - Hardened `globals.css` with `overflow-x: clip` to eradicate inadvertent horizontal page scrolling.
+2. **AI Practice Quiz Architecture:**
+   - Created server-side AI service `src/services/quiz.service.ts` leveraging the official `@google/genai` SDK with `GEMINI_API_KEY`. API key is never exposed to browser bundles or client components.
+   - Created `src/app/(protected)/learn/actions.ts` Server Action verifying authenticated user identity via Supabase server client before resolving course ownership or active enrollment.
+   - Lesson educational context is queried directly from Supabase textual fields (`course.title`, `lesson.section_title`, `lesson.title`, `lesson.description`), rejecting non-textual or private storage paths.
+   - Implemented strict text bounding (rejecting <30 chars, capping at 4,000 characters) to prevent token exhaustion.
+   - Implemented a 30-second in-memory server cooldown per user to prevent rapid repeated generation.
+   - Enforced structured JSON output with `responseMimeType: "application/json"` and validated responses through `quizResponseSchema` (Zod) verifying exactly 5 questions and 4 options per question.
+   - Kept quiz answers and score calculations in ephemeral React state (`src/components/learning/ai-practice-quiz.tsx`), preserving database freeze constraints.
+3. **Toast Notifications & Feedback:**
+   - Integrated `sonner` via `Toaster` provider in `QueryProvider`.
+   - Replaced all mutation callbacks in `use-courses.ts`, `use-lessons.ts`, `use-enrollments.ts`, `learning-workspace.tsx`, and `cover-uploader.tsx` with branded rich toasts.
+4. **Test Suite & Verification:**
+   - Unit tests (`tests/unit/quiz.test.mjs`): 13/13 passing (100% of 93 total project unit tests passing).
+   - Playwright E2E tests: verified hamburger interactions across 320px–1440px viewports, empty states, and quiz flow.
+   - Typecheck (`tsc --noEmit`): 0 errors. Lint (`next lint`): 0 errors. Turbopack Build: successful.
+
 

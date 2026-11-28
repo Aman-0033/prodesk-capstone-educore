@@ -187,9 +187,9 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
                   layout="vertical"
                   data={analytics.courseProgressList.map((c) => ({
                     ...c,
-                    shortTitle: c.title.length > 20 ? `${c.title.substring(0, 20)}...` : c.title,
+                    shortTitle: c.title.length > 14 ? `${c.title.substring(0, 14)}...` : c.title,
                   }))}
-                  margin={{ top: 10, right: 30, left: 10, bottom: 5 }}
+                  margin={{ top: 10, right: 15, left: 0, bottom: 5 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} horizontal={false} />
                   <XAxis
@@ -198,15 +198,15 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
                     unit="%"
                     tickLine={false}
                     stroke="#888888"
-                    fontSize={11}
+                    fontSize={10}
                   />
                   <YAxis
                     type="category"
                     dataKey="shortTitle"
                     tickLine={false}
                     stroke="#888888"
-                    fontSize={11}
-                    width={110}
+                    fontSize={10}
+                    width={80}
                   />
                   <Tooltip
                     content={({ active, payload }) => {
@@ -236,8 +236,8 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
-              No enrolled courses to display in comparison chart.
+            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
+              Your learning progress will appear here as you complete lessons.
             </div>
           )}
         </div>
@@ -314,8 +314,8 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
-              Complete your first lesson to view historical completion velocity.
+            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
+              Your learning progress will appear here as you complete lessons.
             </div>
           )}
         </div>

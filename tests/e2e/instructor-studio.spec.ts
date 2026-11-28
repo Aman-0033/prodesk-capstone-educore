@@ -601,7 +601,7 @@ test.describe("Stage 3A Instructor Studio End-to-End CRUD Workflows", () => {
     await page.getByRole("button", { name: /^delete course$/i }).click();
 
     // Verify failed deletion displays error alert and course is preserved
-    await expect(page.getByText(/row-level security policy/i)).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(/row-level security policy/i)).toBeVisible();
     await expect(page.getByRole("heading", { name: /confirm course deletion/i })).toBeVisible();
 
     // Cancel modal

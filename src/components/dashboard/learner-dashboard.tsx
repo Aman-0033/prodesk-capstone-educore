@@ -299,7 +299,7 @@ export function LearnerDashboard({ serverUser }: LearnerDashboardProps) {
                 No course enrollments yet
               </h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                You have not registered for any courses. Discover our catalog of production-grade engineering curricula to begin.
+                You&apos;re not enrolled in any courses yet. Explore the course catalog.
               </p>
             </div>
             <Link href="/courses">

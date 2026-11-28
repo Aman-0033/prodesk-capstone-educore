@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -55,9 +56,11 @@ export function CoverUploader({
       // The previous cover is only cleaned up after the database record has successfully updated.
       onCoverChange(publicUrl);
       setSuccessMessage("Cover image uploaded. Save course to apply changes.");
+      toast.success("Cover image uploaded successfully");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to upload image";
       setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -74,6 +77,7 @@ export function CoverUploader({
     // The previous cover reference will be cleared upon successful database update.
     onCoverChange(null);
     setSuccessMessage("Cover image removed from draft. Save course to apply changes.");
+    toast.info("Cover image removed from draft");
   };
 
   return (
