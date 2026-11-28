@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore, type SafeUser } from "@/stores/auth-store";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import {
   Key,
   ShieldCheck,
   CheckCircle,
+  LayoutDashboard,
 } from "lucide-react";
 
 interface DashboardViewProps {
@@ -34,6 +37,7 @@ export function DashboardView({ serverUser }: DashboardViewProps) {
   const zustandUser = useAuthStore((state) => state.user);
   const authStatus = useAuthStore((state) => state.status);
   const clearUser = useAuthStore((state) => state.clearUser);
+  const queryClient = useQueryClient();
 
   // Active display user (Zustand synced, with serverUser fallback)
   const activeUser = zustandUser || serverUser;
@@ -45,6 +49,7 @@ export function DashboardView({ serverUser }: DashboardViewProps) {
     try {
       await supabase.auth.signOut();
       clearUser();
+      queryClient.clear();
       router.push("/login");
       router.refresh();
     } catch {
@@ -71,7 +76,14 @@ export function DashboardView({ serverUser }: DashboardViewProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/instructor"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900 transition-colors border border-blue-200 dark:border-blue-900"
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Instructor Studio</span>
+            </Link>
             <span className="hidden sm:inline-block text-xs text-gray-500 dark:text-gray-400">
               Signed in as <strong className="text-gray-800 dark:text-gray-200">{activeUser.email}</strong>
             </span>

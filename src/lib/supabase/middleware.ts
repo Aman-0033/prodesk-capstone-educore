@@ -50,10 +50,35 @@ export async function updateSession(request: NextRequest) {
     user = null;
   }
 
+  // Isolated test environment fixture support (E2E testing only)
+  if (!user && process.env.PLAYWRIGHT_TEST === "true") {
+    const testAuth = request.cookies.get("educore-test-auth");
+    if (testAuth?.value) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(testAuth.value));
+        user = {
+          id: parsed.id || "test-instructor-id",
+          email: parsed.email || "instructor@educore.test",
+          user_metadata: { full_name: parsed.name || "Test Instructor" },
+        } as unknown as typeof user;
+      } catch {
+        // Fallback
+      }
+    }
+  }
+
   const pathname = request.nextUrl.pathname;
 
-  // 1. Protected route guard (/dashboard and subroutes)
-  if (!user && (pathname === "/dashboard" || pathname.startsWith("/dashboard/"))) {
+  // 1. Protected route guard (/dashboard, /instructor, and /learn subroutes)
+  const isProtectedRoute =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/instructor" ||
+    pathname.startsWith("/instructor/") ||
+    pathname === "/learn" ||
+    pathname.startsWith("/learn/");
+
+  if (!user && isProtectedRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("redirectTo", pathname);

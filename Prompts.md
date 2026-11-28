@@ -203,3 +203,127 @@ identity hydration, cookie-backed Supabase SSR, and test verification suite.
    - Next.js Production Build: Success with static `/login`, `/register` and dynamic server-rendered `/dashboard`, `/`.
    - Node test runner (`npm test`): 10/10 unit & security tests passed.
    - Playwright E2E (`npm run test:e2e`): 5/5 route protection & form validation journeys passed.
+
+---
+
+## Prompt 10 — Sprint 15 Stage 1: Database Architecture, Supabase Schema & Security Foundation
+
+**Purpose:** Prepare the complete relational database architecture, Row Level Security (RLS) enforcement, Supabase Storage buckets, and frontend data contracts for EduCore LMS.
+
+```text
+Act as a Principal Database Architect and Security Engineer.
+Prepare the complete database and security foundation for Sprint 15 of EduCore LMS.
+Stack: Next.js 16 (App Router), React 19, TypeScript, Supabase Auth/SSR, Zustand, Tailwind CSS, Zod, React Hook Form.
+Design a 5-table relational PostgreSQL schema:
+1. profiles (id UUID PK references auth.users, full_name, role 'learner'|'instructor' default 'learner', avatar_url, timestamps)
+2. courses (id UUID PK, instructor_id FK, title, slug UK, description, category, level, cover_image_path, estimated_duration_minutes, status 'draft'|'published', timestamps)
+3. lessons (id UUID PK, course_id FK, title, description, section_title, position, duration_seconds, media_path, preview_available, timestamps)
+4. enrollments (id UUID PK, learner_id FK, course_id FK, enrolled_at, last_viewed_lesson_id FK, UNIQUE(learner_id, course_id))
+5. lesson_progress (id UUID PK, learner_id FK, lesson_id FK, completed_at, last_position_seconds, updated_at, UNIQUE(learner_id, lesson_id))
+
+Requirements:
+- Enable RLS on all 5 tables with individual SELECT, INSERT, UPDATE, DELETE policies.
+- Default every new user to 'learner'; block self-role escalation via database trigger.
+- Stable lesson reordering with deferrable position constraint.
+- Protect instructor deletion with ON DELETE RESTRICT to preserve enrolled learner content.
+- Prepare two storage buckets: course-covers (public, 5MB) and lesson-media (private, 500MB) with storage.objects RLS policies.
+- Create non-destructive SQL migration in supabase/migrations/ and documentation in docs/sprint-15-database-schema.md.
+- Provide frontend data architecture recommendations (TanStack Query, feature folder structure, types) without duplicating DB records in Zustand.
+- Strictly adhere to stop conditions: do not auto-apply migrations to live DB, do not print credentials, do not deploy or push to GitHub.
+```
+
+**Decisions recorded:**
+1. **Database Schema:** 5 primary tables specified with strict typing, check constraints, foreign keys, and indexes. Deletion of instructor courses uses `ON DELETE RESTRICT` to protect learner records; lessons and enrollments cascade cleanly with course deletion.
+2. **Lesson Reordering:** Implemented `CONSTRAINT uq_course_lesson_position UNIQUE (course_id, position) DEFERRABLE INITIALLY DEFERRED` to enable atomic multi-lesson position swaps.
+3. **Role Security:** Automated user profile creation with `handle_new_user()` trigger defaulting to `role = 'learner'`. Enforced `prevent_self_role_escalation()` trigger raising database exceptions if an authenticated user attempts to update their own role.
+4. **Row Level Security (RLS):** Enabled on all 5 tables with granular policies. Published courses are public; drafts are private to author. Lessons accessible only by instructor, previewers, or enrolled learners. Learners can only enroll as themselves in published courses and can only modify their own progress.
+5. **Supabase Storage:** Configured `course-covers` (public read, instructor write) and `lesson-media` (private read for instructor/enrolled/preview, instructor write) with storage RLS policies.
+6. **Frontend Data Architecture:** Defined TypeScript schema in `src/types/database.ts`. Identified `@tanstack/react-query` as the server-state management library for Stage 2, preserving Zustand purely for client UI state. Outlined feature-oriented architecture (`src/features/{catalog,courses,learning,progress,instructor-studio}`).
+7. **Execution Artifacts:** Migration saved to `supabase/migrations/20261123145000_create_educore_schema.sql`, documentation in `docs/sprint-15-database-schema.md`, and pgTAP test suite in `supabase/tests/database/01_schema_and_rls.test.sql`. Live migration deferred pending team approval.
+
+---
+
+## Prompt 11 — Sprint 15 Stage 1.7: Existing User Profile Backfill Migration
+
+**Purpose:** Implement an additive, follow-up migration that provisions missing profile records for Supabase Auth users who registered prior to the creation of the profiles table, while preserving the verified original schema migration untouched.
+
+```text
+# EduCore Sprint 15 — Stage 1.7
+# Existing User Profile Backfill Migration
+
+We have decided to preserve the existing verified migration and implement profile backfill through a separate follow-up migration.
+
+Project:
+EduCore LMS
+
+Supabase project:
+rbifxlnndafdwlpygefv
+
+Existing migration:
+20261123145000_create_educore_schema.sql
+
+Create a new additive migration:
+npx supabase migration new backfill_existing_auth_profiles
+Verify timestamp is later than 20261123145000.
+
+Implement profile backfill with:
+- Missing profiles created for all pre-existing auth users.
+- Role always defaults to learner; untrusted metadata never grants instructor privileges.
+- Existing profile records never overwritten (ON CONFLICT (id) DO NOTHING).
+- Migration safe and idempotent.
+- Automatic signup trigger preserved.
+- Local testing with disposable fixtures simulating pre-existing orphaned auth users.
+- pgTAP tests covering backfill and idempotency.
+- Validation suite and remote dry-run.
+```
+
+**Decisions recorded:**
+1. **Additive Follow-up Migration:** Preserved `20261123145000_create_educore_schema.sql` completely unchanged. Created `supabase/migrations/20261123150000_backfill_existing_auth_profiles.sql` with timestamp strictly later than the original.
+2. **Defensive SQL Logic:**
+   - Populates `public.profiles` (`id`, `full_name`, `role`, `avatar_url`) from `auth.users`.
+   - Hardcodes `role = 'learner'` to prevent privilege escalation from untrusted client metadata.
+   - Trims whitespace (`pg_catalog.btrim`) and resolves `full_name` cascade: `full_name` -> `name` -> email username prefix -> default `'Learner'`.
+   - Trims and converts whitespace-only avatar URLs to `NULL`.
+   - `ON CONFLICT (id) DO NOTHING` prevents overwriting pre-existing profiles and ensures repeatable idempotency.
+3. **Local Testing & Verification:**
+   - Applied `20261123150000_backfill_existing_auth_profiles.sql` to local database via `npx supabase migration up --local`.
+   - Tested against disposable local test fixtures simulating orphaned auth users created prior to the profiles table.
+   - Verified that orphaned users receive profiles, names and avatar URLs are sanitized, role is strictly `'learner'`, existing profiles remain untouched, and repeated execution produces no duplicate profiles.
+4. **pgTAP Test Suite Expansion:** Added Scenario J (11 assertions) to `supabase/tests/database/01_schema_and_rls.test.sql`. All 79 original security assertions remain intact; full suite now executes 90 planned assertions (100% passing).
+5. **Documentation & Validation:** Updated `docs/sprint-15-database-schema.md` and `Prompts.md`. Verified full test suite (`npm test`, `npm run typecheck`, `npm run lint`, `npm run test:e2e`, `npx supabase test db`, and remote dry-run `npx supabase db push --dry-run --remote`).
+
+---
+
+## Prompt 12 — Sprint 15 Stage 2: TanStack Query and Data Access Layer
+
+**Purpose:** Implement TanStack Query as EduCore's remote server-state management layer and establish a clean, reusable, type-safe data access architecture.
+
+```text
+Act as a Principal Frontend Systems Architect.
+Implement TanStack Query as EduCore's remote server-state management layer.
+Stack: Next.js 16 App Router, React 19, TypeScript, Supabase Auth/PostgreSQL, @supabase/ssr, Zustand, Tailwind CSS, Zod.
+Core Requirements:
+1. Install @tanstack/react-query and @tanstack/react-query-devtools.
+2. Configure QueryClient safely inside component state in a dedicated QueryProvider client component. Keep RootLayout as a Server Component. Avoid global QueryClient on server.
+3. Configure sensible defaults (staleTime 1m, gcTime 5m, disabled window focus refetch, suppressed retries on auth/401/403/RLS errors).
+4. Implement strict cache isolation: wipe cached queries on sign-out and account transition via supabase.auth.onAuthStateChange.
+5. Create centralized query key factory covering profiles, courses, lessons, enrollments, and lesson_progress. Include user IDs in private keys; separate public catalog from private instructor/learner queries.
+6. Build typed service modules with Zod input validation and explicit column selection. Respect DB schema constraints and defensive triggers (no client-side profile deletion, courses created as draft, immutable foreign keys).
+7. Create reusable React Query hooks (useQuery and useMutation) with auth gating (enabled flag) and targeted invalidations.
+8. Validate with unit tests, TypeScript typecheck, ESLint, Playwright E2E, and production build.
+```
+
+**Decisions recorded:**
+1. **QueryClient & Provider Lifecycle:** Implemented `src/components/providers/query-provider.tsx` with component state initialization (`React.useState(() => createQueryClient())`). Keeps `src/app/layout.tsx` as a pure Server Component. Devtools conditionally mounted for development mode.
+2. **Auth & Cache Isolation:** Subscribed to Supabase auth events in `QueryProvider`. Automatic `queryClient.clear()` on `SIGNED_OUT`, user switch, or manual sign-out, eliminating cross-session cache leaks.
+3. **Query Key Architecture:** Centralized in `src/lib/query-keys.ts` following TkDodo factory pattern. User-scoped for private data; segregated catalog queries from instructor drafts.
+4. **Data Access Services:** Created `src/services/` (`profile.service.ts`, `course.service.ts`, `lesson.service.ts`, `enrollment.service.ts`, `progress.service.ts`) using derived schema types and Zod schemas (`src/lib/validation/`). Dependency-injected client parameter enables 100% mocked testing.
+5. **Reusable Hooks:** Created `src/hooks/` (`use-profile.ts`, `use-courses.ts`, `use-lessons.ts`, `use-enrollments.ts`, `use-lesson-progress.ts`) with auth gating (`enabled: Boolean(userId)`) and selective invalidation.
+6. **Verification & Testing:**
+   - Unit test suite expanded from 10 to 34 tests (34/34 passing, 100%).
+   - TypeScript (`tsc --noEmit`): 0 errors.
+   - ESLint: 0 errors, 0 warnings.
+   - Playwright E2E: 5/5 route protection and form verification tests passing.
+   - Next.js Production Build: Successfully compiled and generated production bundles.
+
+

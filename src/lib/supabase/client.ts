@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import type { Database } from "@/types/database";
 
 /**
  * Creates a Supabase client for use in browser / Client Components.
@@ -19,7 +20,7 @@ export function createClient() {
     }
   }
 
-  return createBrowserClient(
+  return createBrowserClient<Database>(
     supabaseUrl || "https://placeholder-project.supabase.co",
     supabaseKey || "placeholder-anon-key"
   );
