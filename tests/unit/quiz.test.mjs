@@ -13,6 +13,7 @@ import {
   checkCooldown,
   recordCooldown,
   clearCooldowns,
+  sanitizeDiagnosticMessage,
   generatePracticeQuizForLesson,
 } from "../../src/services/quiz.service.ts";
 
@@ -349,7 +350,76 @@ test("Quiz scoring: calculateQuizScore accurately computes score and percentage"
   assert.ok(partialResult.score >= 0 && partialResult.score <= 5);
 });
 
-test("Quiz service: generatePracticeQuizForLesson handles missing API key gracefully", async () => {
+const TEST_COURSE_ID = "123e4567-e89b-12d3-a456-426614174000";
+const TEST_LESSON_ID = "987fcdeb-51a2-43f7-9012-345678901234";
+
+function createMockSupabaseClient({
+  instructorId = "instructor-1",
+  courseStatus = "published",
+  previewAvailable = false,
+  enrolled = true,
+  description = "Detailed TypeScript type system notes explaining union types, discriminated unions, and type narrowing in production apps.",
+} = {}) {
+  return {
+    from(table) {
+      if (table === "courses") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: TEST_COURSE_ID,
+                  title: "TypeScript Architecture",
+                  status: courseStatus,
+                  instructor_id: instructorId,
+                },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "lessons") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TEST_LESSON_ID,
+                    course_id: TEST_COURSE_ID,
+                    title: "Discriminated Unions",
+                    section_title: "Type Safety",
+                    description,
+                    preview_available: previewAvailable,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "enrollments") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: enrolled ? { id: "enr-1" } : null,
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table query: ${table}`);
+    },
+  };
+}
+
+test("Quiz service: generatePracticeQuizForLesson handles missing API key gracefully with sanitized message", async () => {
   clearCooldowns();
   const originalApiKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
@@ -357,15 +427,375 @@ test("Quiz service: generatePracticeQuizForLesson handles missing API key gracef
   try {
     const res = await generatePracticeQuizForLesson(
       "test-user",
-      "123e4567-e89b-12d3-a456-426614174000",
-      "987fcdeb-51a2-43f7-9012-345678901234"
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient({ enrolled: true })
     );
 
     assert.equal(res.success, false);
-    assert.match(res.error || "", /GEMINI_API_KEY/i);
+    assert.match(res.error || "", /unavailable.*configuration/i);
+    assert.equal(/GEMINI_API_KEY/i.test(res.error || ""), false);
   } finally {
-    if (originalApiKey) {
+    if (originalApiKey !== undefined) {
       process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz security: authentication and authorization are checked before cooldown or Gemini invocation", async () => {
+  clearCooldowns();
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+  let geminiCallCount = 0;
+
+  const mockAi = {
+    models: {
+      generateContent: async () => {
+        geminiCallCount += 1;
+        return { text: JSON.stringify(validQuizData) };
+      },
+    },
+  };
+
+  try {
+    // Missing userId fails authentication immediately without reserving cooldown or calling Gemini
+    const unauthRes = await generatePracticeQuizForLesson(
+      "",
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      mockAi
+    );
+    assert.equal(unauthRes.success, false);
+    assert.match(unauthRes.error || "", /authentication required/i);
+    assert.equal(geminiCallCount, 0);
+
+    // Unauthorized user (not instructor, not preview, not enrolled) does not reserve cooldown or call Gemini
+    const unauthorizedUserId = "unauthorized-user-1";
+    const unauthzRes = await generatePracticeQuizForLesson(
+      unauthorizedUserId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient({ instructorId: "other-instructor", previewAvailable: false, enrolled: false }),
+      mockAi
+    );
+    assert.equal(unauthzRes.success, false);
+    assert.match(unauthzRes.error || "", /unauthorized/i);
+    assert.equal(geminiCallCount, 0);
+    assert.equal(checkCooldown(unauthorizedUserId).allowed, true);
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz cooldown: insufficient lesson content does not consume cooldown or Gemini quota", async () => {
+  clearCooldowns();
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+  let geminiCallCount = 0;
+
+  const mockAi = {
+    models: {
+      generateContent: async () => {
+        geminiCallCount += 1;
+        return { text: JSON.stringify(validQuizData) };
+      },
+    },
+  };
+
+  const shortContentClient = {
+    from(table) {
+      if (table === "courses") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: TEST_COURSE_ID,
+                  title: "A",
+                  status: "published",
+                  instructor_id: "inst-1",
+                },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "lessons") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: TEST_LESSON_ID,
+                    course_id: TEST_COURSE_ID,
+                    title: "B",
+                    section_title: "",
+                    description: "",
+                    preview_available: true,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+
+  try {
+    const userId = "short-content-user";
+    const res = await generatePracticeQuizForLesson(
+      userId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      shortContentClient,
+      mockAi
+    );
+
+    assert.equal(res.success, false);
+    assert.match(res.error || "", /insufficient lesson content/i);
+    assert.equal(geminiCallCount, 0);
+    assert.equal(checkCooldown(userId).allowed, true);
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz cooldown: failed Gemini provider requests reserve cooldown and throttle immediate retries", async () => {
+  clearCooldowns();
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+  let callCount = 0;
+
+  const failingAi = {
+    models: {
+      generateContent: async () => {
+        callCount += 1;
+        throw new Error("503 Service Unavailable from upstream");
+      },
+    },
+  };
+
+  try {
+    const userId = "failed-cooldown-user";
+    const first = await generatePracticeQuizForLesson(
+      userId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      failingAi
+    );
+
+    assert.equal(first.success, false);
+    assert.match(first.error || "", /temporarily unavailable/i);
+    assert.equal(callCount, 1);
+    assert.equal(checkCooldown(userId).allowed, false);
+
+    // Immediate retry must be throttled without calling Gemini a second time
+    const second = await generatePracticeQuizForLesson(
+      userId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      failingAi
+    );
+
+    assert.equal(second.success, false);
+    assert.match(second.error || "", /please wait \d+ seconds/i);
+    assert.equal(callCount, 1);
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz cooldown: malformed model output also reserves cooldown and throttles immediate retries", async () => {
+  clearCooldowns();
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+  let callCount = 0;
+
+  const malformedAi = {
+    models: {
+      generateContent: async () => {
+        callCount += 1;
+        return { text: "{invalid-json" };
+      },
+    },
+  };
+
+  try {
+    const userId = "malformed-cooldown-user";
+    const first = await generatePracticeQuizForLesson(
+      userId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      malformedAi
+    );
+
+    assert.equal(first.success, false);
+    assert.match(first.error || "", /unexpected quiz format/i);
+    assert.equal(callCount, 1);
+
+    const second = await generatePracticeQuizForLesson(
+      userId,
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      malformedAi
+    );
+
+    assert.equal(second.success, false);
+    assert.match(second.error || "", /please wait \d+ seconds/i);
+    assert.equal(callCount, 1);
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz error sanitization: maps provider exceptions to friendly messages without leaking secrets", async () => {
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+
+  const scenarios = [
+    {
+      name: "throttling 429",
+      error: new Error("429 RESOURCE_EXHAUSTED quota exceeded for key AIzaSyFakeSecretKey12345"),
+      expectedPattern: /currently busy/i,
+    },
+    {
+      name: "invalid configuration 403",
+      error: new Error("403 PERMISSION_DENIED: API key not valid for Bearer supersecrettoken"),
+      expectedPattern: /unavailable.*configuration/i,
+    },
+    {
+      name: "temporary provider failure with sensitive payload",
+      error: new Error(
+        "502 Bad Gateway at https://storage.example.com/lesson.mp4?token=signed-secret-token for user@example.com with key AIzaSyFakeSecret999"
+      ),
+      expectedPattern: /temporarily unavailable/i,
+    },
+  ];
+
+  try {
+    for (const scenario of scenarios) {
+      clearCooldowns();
+      const res = await generatePracticeQuizForLesson(
+        `user-${scenario.name}`,
+        TEST_COURSE_ID,
+        TEST_LESSON_ID,
+        createMockSupabaseClient(),
+        {
+          models: {
+            generateContent: async () => {
+              throw scenario.error;
+            },
+          },
+        }
+      );
+
+      assert.equal(res.success, false);
+      assert.match(res.error || "", scenario.expectedPattern, `Failed scenario: ${scenario.name}`);
+      // Ensure no raw exception details, keys, tokens, URLs, or emails leak to client
+      assert.equal(/AIzaSy|Bearer|signed-secret-token|user@example\.com|https:\/\/|Bad Gateway|RESOURCE_EXHAUSTED/i.test(res.error || ""), false);
+    }
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
+});
+
+test("Quiz diagnostics: sanitizeDiagnosticMessage redacts keys, tokens, signed URLs, and PII", () => {
+  const raw =
+    "Request to https://cdn.example.com/video.mp4?token=secret123&sig=abc failed for student@educore.edu with AIzaSyDummyKeyValue99 and Bearer eyJhbGciOiDummyToken";
+  const cleaned = sanitizeDiagnosticMessage(raw);
+
+  assert.equal(cleaned.includes("secret123"), false);
+  assert.equal(cleaned.includes("student@educore.edu"), false);
+  assert.equal(cleaned.includes("AIzaSyDummyKeyValue99"), false);
+  assert.equal(cleaned.includes("eyJhbGciOiDummyToken"), false);
+  assert.match(cleaned, /\[REDACTED_API_KEY\]/);
+  assert.match(cleaned, /\[REDACTED_EMAIL\]/);
+  assert.match(cleaned, /\[REDACTED_QUERY\]/);
+  assert.match(cleaned, /\[REDACTED_TOKEN\]/);
+});
+
+test("Security check: server-only protection and client import boundaries", () => {
+  const quizServiceContent = fs.readFileSync(
+    path.resolve("src/services/quiz.service.ts"),
+    "utf8"
+  );
+  assert.match(
+    quizServiceContent,
+    /^import\s+["']server-only["'];/m,
+    "quiz.service.ts must enforce Next.js server-only protection"
+  );
+
+  const quizClientContent = fs.readFileSync(
+    path.resolve("src/components/learning/ai-practice-quiz.tsx"),
+    "utf8"
+  );
+  assert.equal(
+    /quiz\.service|@google\/genai/i.test(quizClientContent),
+    false,
+    "Client quiz component must not import quiz.service or @google/genai"
+  );
+
+  function scanDir(dir) {
+    const files = fs.readdirSync(dir);
+    let all = [];
+    for (const f of files) {
+      const full = path.join(dir, f);
+      if (fs.statSync(full).isDirectory()) {
+        if (f !== "node_modules" && f !== ".next" && f !== ".git") {
+          all = all.concat(scanDir(full));
+        }
+      } else if (f.endsWith(".ts") || f.endsWith(".tsx") || f.endsWith(".js") || f.endsWith(".mjs")) {
+        all.push(full);
+      }
+    }
+    return all;
+  }
+
+  const srcFiles = scanDir(path.resolve("src"));
+  for (const file of srcFiles) {
+    const content = fs.readFileSync(file, "utf8");
+    const isClientComponent = /^\s*["']use client["'];/m.test(content);
+    if (isClientComponent) {
+      assert.equal(
+        /quiz\.service|@google\/genai/i.test(content),
+        false,
+        `Client component ${file} must never import server-only quiz service or @google/genai`
+      );
     }
   }
 });

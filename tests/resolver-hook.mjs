@@ -5,6 +5,13 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 const extensions = [".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.js"];
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "server-only") {
+    return {
+      url: "data:text/javascript,",
+      shortCircuit: true,
+    };
+  }
+
   let target = specifier;
 
   // Resolve @/ alias to src/
