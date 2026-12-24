@@ -148,7 +148,7 @@ export function CourseDetailView({ slug, serverUser }: CourseDetailViewProps) {
               "The requested course does not exist, has not been published yet, or you do not have permission to view it."}
           </p>
         </div>
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <Link href="/courses">
             <Button variant="outline" className="flex items-center gap-2">
               <ArrowLeft className="w-4 h-4" />
@@ -173,7 +173,7 @@ export function CourseDetailView({ slug, serverUser }: CourseDetailViewProps) {
   return (
     <div className="space-y-10" data-testid="course-detail-view">
       {/* Breadcrumb Navigation */}
-      <nav className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <nav className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
         <Link href="/courses" className="hover:text-blue-600 transition-colors flex items-center gap-1">
           <ArrowLeft className="w-3 h-3" />
           <span>Course Catalog</span>
@@ -236,7 +236,7 @@ export function CourseDetailView({ slug, serverUser }: CourseDetailViewProps) {
           </div>
 
           {/* Instructor Public Profile Card */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 shadow-xs flex items-center justify-between gap-4">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {course.instructor?.avatar_url ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -319,7 +319,7 @@ export function CourseDetailView({ slug, serverUser }: CourseDetailViewProps) {
                               }
                             }}
                           >
-                            <div className="flex items-center gap-3 truncate">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
                               {/* Status Icon */}
                               {isCompleted ? (
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -518,7 +518,7 @@ export function CourseDetailView({ slug, serverUser }: CourseDetailViewProps) {
               <p className="text-xs text-gray-500 italic">No additional notes provided for this lesson.</p>
             )}
 
-            <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-between items-center">
+            <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap justify-between items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => setPreviewLesson(null)}>
                 Close Preview
               </Button>

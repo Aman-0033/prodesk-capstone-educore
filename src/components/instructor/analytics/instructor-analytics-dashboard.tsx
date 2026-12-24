@@ -135,14 +135,14 @@ export function InstructorAnalyticsDashboard() {
         </div>
 
         {/* Date Filter Segmented Controls */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-gray-100 dark:bg-gray-800/80 p-1 rounded-xl self-start md:self-auto border border-gray-200/80 dark:border-gray-700/60 max-w-full">
-          <Calendar className="w-4 h-4 text-gray-400 ml-2 mr-1 hidden sm:block" />
+        <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-1.5 bg-gray-100 dark:bg-gray-800/80 p-1 rounded-xl w-full sm:w-auto self-start md:self-auto border border-gray-200/80 dark:border-gray-700/60">
+          <Calendar className="w-4 h-4 text-gray-400 ml-2 mr-1 hidden sm:block shrink-0" />
           {filterOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setDateFilter(opt.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap text-center transition-all ${
                 dateFilter === opt.id
                   ? "bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-300 shadow-xs font-semibold"
                   : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
@@ -181,7 +181,7 @@ export function InstructorAnalyticsDashboard() {
       {hasCourses && (
         <>
           {/* Summary KPI Cards Grid (8 Metrics) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {/* 1. Total Courses */}
             <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-gray-500 dark:text-gray-400">
@@ -289,14 +289,17 @@ export function InstructorAnalyticsDashboard() {
               <div className="text-2xl font-black text-blue-600 dark:text-blue-400" data-testid="kpi-avg-completion-rate">
                 {analytics.averageCompletionRate}%
               </div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate" title="Arithmetic mean across enrolled published courses (Weighted Overall: {analytics.overallCompletionRate}%)">
+              <p
+                className="text-[10px] text-gray-500 dark:text-gray-400 truncate"
+                title={`Arithmetic mean across enrolled published courses (Weighted Overall: ${analytics.overallCompletionRate}%)`}
+              >
                 Mean course %
               </p>
             </div>
           </div>
 
           {/* Section 1: Enrollment Trends Over Time */}
-          <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
@@ -422,7 +425,7 @@ export function InstructorAnalyticsDashboard() {
 
           {/* Section 2: Course Performance Comparison Bar Chart */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+            <div className="lg:col-span-2 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
               <div className="space-y-0.5">
                 <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -513,7 +516,7 @@ export function InstructorAnalyticsDashboard() {
             </div>
 
             {/* Course Status Distribution (Published vs Drafts Donut Chart) */}
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4 flex flex-col justify-between">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between">
               <div className="space-y-0.5">
                 <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100">
                   Publication Distribution
@@ -576,7 +579,7 @@ export function InstructorAnalyticsDashboard() {
           {/* Section 3: Completion Analytics & Learner Progress Brackets */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Completed vs Incomplete Lessons (Capacity Breakdown) */}
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
               <div className="space-y-0.5">
                 <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100">
                   Lesson Completion Capacity
@@ -646,7 +649,7 @@ export function InstructorAnalyticsDashboard() {
             </div>
 
             {/* Learner Progress Distribution */}
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
               <div className="space-y-0.5">
                 <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-100">
                   Learner Progress Distribution

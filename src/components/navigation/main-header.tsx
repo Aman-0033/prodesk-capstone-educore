@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useAuthStore, type SafeUser } from "@/stores/auth-store";
 import { useCurrentProfile } from "@/hooks/use-profile";
 import { createClient } from "@/lib/supabase/client";
@@ -28,7 +29,16 @@ export function MainHeader({ serverUser }: MainHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = React.useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [menuOpenForPath, setMenuOpenForPath] = React.useState<string | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement>(null);
+  const isMobileMenuOpen = menuOpenForPath === pathname;
+
+  const setIsMobileMenuOpen = React.useCallback(
+    (open: boolean) => {
+      setMenuOpenForPath(open ? pathname : null);
+    },
+    [pathname]
+  );
 
   const zustandUser = useAuthStore((state) => state.user);
   const clearUser = useAuthStore((state) => state.clearUser);
@@ -42,7 +52,8 @@ export function MainHeader({ serverUser }: MainHeaderProps) {
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsMobileMenuOpen(false);
+        setMenuOpenForPath(null);
+        menuButtonRef.current?.focus();
       }
     };
 
@@ -71,6 +82,7 @@ export function MainHeader({ serverUser }: MainHeaderProps) {
       router.refresh();
     } catch {
       setIsSigningOut(false);
+      toast.error("Failed to sign out. Please try again.");
     }
   };
 
@@ -198,6 +210,7 @@ export function MainHeader({ serverUser }: MainHeaderProps) {
           {/* Mobile Hamburger Toggle Button */}
           <div className="flex md:hidden items-center gap-2">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               className="inline-flex items-center justify-center p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-gray-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
@@ -253,7 +266,7 @@ export function MainHeader({ serverUser }: MainHeaderProps) {
             )}
 
             {/* Navigation Links */}
-            <nav className="flex flex-col gap-1">
+            <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
               {navLinks.map((item) => {
                 if (!item.public && !activeUser) return null;
                 const Icon = item.icon;

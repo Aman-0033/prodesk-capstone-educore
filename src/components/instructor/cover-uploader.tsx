@@ -38,7 +38,9 @@ export function CoverUploader({
     // 1. Client-side validation before network request
     const validation = validateCourseCoverFile(file);
     if (!validation.valid) {
-      setErrorMessage(validation.error || "Invalid image file");
+      const msg = validation.error || "Invalid image file";
+      setErrorMessage(msg);
+      toast.error(msg);
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -117,12 +119,12 @@ export function CoverUploader({
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Cover image active</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"

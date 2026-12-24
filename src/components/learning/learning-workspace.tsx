@@ -54,6 +54,29 @@ export function LearningWorkspace({
 
   // Mobile curriculum drawer toggle state (desktop sidebar is always visible via Tailwind lg:flex)
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = React.useState(false);
+  const curriculumToggleRef = React.useRef<HTMLButtonElement>(null);
+
+  // Lock body scroll and support Escape key dismissal on mobile curriculum drawer
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileDrawerOpen(false);
+        curriculumToggleRef.current?.focus();
+      }
+    };
+
+    if (isMobileDrawerOpen) {
+      document.body.style.overflow = "hidden";
+      window.addEventListener("keydown", handleKeyDown);
+    } else {
+      document.body.style.overflow = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileDrawerOpen]);
 
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const lastSavedPositionRef = React.useRef<number>(0);
@@ -140,21 +163,25 @@ export function LearningWorkspace({
     }));
   }, [lessons]);
 
-  // Update enrollment last_viewed_lesson_id bookmark when opening lesson
+  // Update enrollment last_viewed_lesson_id bookmark once per (enrollmentId, lessonId) visit
   const enrollmentId = enrollment?.id;
   const lastViewed = enrollment?.last_viewed_lesson_id;
   const learnerId = activeUser?.id;
+  const updateBookmark = updateBookmarkMutation.mutate;
+  const lastBookmarkedRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (enrollmentId && lessonId && lastViewed !== lessonId && learnerId) {
-      updateBookmarkMutation.mutate({
-        enrollmentId,
+    const key = enrollmentId && lessonId ? `${enrollmentId}:${lessonId}` : null;
+    if (key && lastViewed !== lessonId && learnerId && lastBookmarkedRef.current !== key) {
+      lastBookmarkedRef.current = key;
+      updateBookmark({
+        enrollmentId: enrollmentId!,
         lessonId,
         learnerId,
         courseId,
       });
     }
-  }, [enrollmentId, lessonId, lastViewed, learnerId, courseId, updateBookmarkMutation]);
+  }, [enrollmentId, lessonId, lastViewed, learnerId, courseId, updateBookmark]);
 
   // Resolve private lesson media signed URL via TanStack Query
   const lessonMediaPath = lesson?.media_path;
@@ -376,13 +403,17 @@ export function LearningWorkspace({
           </div>
 
           <button
+            ref={curriculumToggleRef}
+            type="button"
             onClick={() => setIsMobileDrawerOpen(!isMobileDrawerOpen)}
-            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-500"
             title="Toggle curriculum menu"
-            aria-label="Toggle curriculum navigation menu"
+            aria-label={isMobileDrawerOpen ? "Close curriculum navigation menu" : "Open curriculum navigation menu"}
+            aria-expanded={isMobileDrawerOpen}
+            aria-controls="curriculum-mobile-sidebar"
             data-testid="curriculum-toggle-button"
           >
-            <Menu className="w-5 h-5" />
+            {isMobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </header>
@@ -408,7 +439,7 @@ export function LearningWorkspace({
                     size="sm"
                     variant="outline"
                     onClick={() => refetchMediaSignedUrl()}
-                    className="flex items-center gap-1.5 text-xs"
+                    className="flex items-center gap-1.5 text-xs border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Renew Media Stream</span>
@@ -446,7 +477,11 @@ export function LearningWorkspace({
                     rel="noopener noreferrer"
                     className="inline-block"
                   >
-                    <Button variant="outline" size="sm" className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex items-center gap-2 border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
+                    >
                       <ExternalLink className="w-4 h-4" />
                       <span>Open Document in New Tab</span>
                     </Button>
@@ -458,7 +493,11 @@ export function LearningWorkspace({
                   <span className="text-sm font-medium">Media format not supported directly</span>
                   {mediaSignedUrl && (
                     <a href={mediaSignedUrl} target="_blank" rel="noopener noreferrer">
-                      <Button size="sm" variant="outline">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
+                      >
                         Download Resource
                       </Button>
                     </a>
@@ -482,7 +521,7 @@ export function LearningWorkspace({
           </div>
 
           {/* Lesson Header & Completion Controls */}
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -521,7 +560,11 @@ export function LearningWorkspace({
                     size="sm"
                     onClick={handleToggleCompletion}
                     isLoading={upsertProgressMutation.isPending}
-                    className="flex items-center gap-2"
+                    className={`flex items-center gap-2 ${
+                      isCurrentLessonCompleted
+                        ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-950/60 hover:text-emerald-100"
+                        : ""
+                    }`}
                     data-testid="toggle-lesson-complete-button"
                   >
                     <CheckCircle2
@@ -555,12 +598,17 @@ export function LearningWorkspace({
           />
 
           {/* Bottom Lesson Navigation: Previous & Next */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             {previousLesson ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/learn/${courseId}/${previousLesson.id}`} className="flex items-center gap-2">
-                  <ChevronLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Previous: {previousLesson.title}</span>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-gray-700 bg-gray-900/60 text-gray-100 hover:bg-gray-800 hover:text-white"
+              >
+                <Link href={`/learn/${courseId}/${previousLesson.id}`} className="flex items-center gap-2 max-w-full">
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline truncate max-w-[220px]">Previous: {previousLesson.title}</span>
                   <span className="sm:hidden">Previous</span>
                 </Link>
               </Button>
@@ -570,15 +618,15 @@ export function LearningWorkspace({
 
             {nextLesson ? (
               <Button asChild variant="primary" size="sm">
-                <Link href={`/learn/${courseId}/${nextLesson.id}`} className="flex items-center gap-2">
-                  <span className="hidden sm:inline">Next: {nextLesson.title}</span>
+                <Link href={`/learn/${courseId}/${nextLesson.id}`} className="flex items-center gap-2 max-w-full">
+                  <span className="hidden sm:inline truncate max-w-[220px]">Next: {nextLesson.title}</span>
                   <span className="sm:hidden">Next</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
             ) : (
               <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Final Lesson of Course</span>
               </div>
             )}
@@ -656,6 +704,10 @@ export function LearningWorkspace({
               aria-hidden="true"
             />
             <aside
+              id="curriculum-mobile-sidebar"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Course Curriculum"
               className="fixed inset-y-0 right-0 z-50 w-80 max-w-[85vw] border-l border-gray-800 bg-gray-900 flex flex-col shadow-2xl lg:hidden overflow-hidden"
               data-testid="curriculum-mobile-sidebar"
             >

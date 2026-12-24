@@ -3,7 +3,7 @@
 > **Tagline:** Learn with direction. Teach with impact.  
 > **Engineering Track:** Advanced Frontend Specialist  
 > **Repository:** `prodesk-capstone-educore`  
-> **Release Status:** Sprint 15 Capstone Completed (Stages 1 – 5 Verified)  
+> **Release Status:** Sprint 16 AI Injection & UX Polish Verified (Branch: `sprint-16-ai-polish`; `main` merge & Production `GEMINI_API_KEY` pending approval)  
 
 ---
 
@@ -49,6 +49,16 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
 - **Learning Workspace (`/learn/[courseId]/[lessonId]`):** Immersive player view with collapsible curriculum drawer, previous/next lesson navigation, and completion status toggles.
 - **Private Media Streaming:** Private Supabase Storage bucket (`lesson-media`) delivers short-lived (60 min) signed URLs with strict path traversal checks. Automatic 50-minute refresh intervals and video error recovery ensure uninterrupted prolonged playback.
 - **Progress Tracking & Resume Playback:** Video playback position saved every 15s (`last_position_seconds >= 0`). Automatically resumes playback from the last checkpoint upon reload.
+
+### AI Practice Quiz Generator (Sprint 16)
+- **Server-Side Gemini Integration:** Uses the official `@google/genai` SDK via a Next.js Server Action (`src/app/(protected)/learn/actions.ts`) and `server-only` service (`src/services/quiz.service.ts`). `GEMINI_API_KEY` never enters the client bundle.
+- **Strict Authorization & Bounding:** Verifies authenticated identity, course ownership / enrollment / public preview access, and bounds textual lesson context (30–4,000 characters) fetched solely from Supabase.
+- **Validated Structured Output:** Enforces strict Zod validation (`quizResponseSchema`) for exactly 5 questions, 4 distinct options each, integer answer index (`0–3`), and concise explanations, plus 30-second per-user in-memory cooldown and sanitized error handling.
+- **Ephemeral Client State:** Interactive answering, scoring, `"Unanswered"` / `"Incorrect"` feedback, retry, and layout-preserving loading skeletons run strictly in client memory with zero database schema changes.
+
+### Mobile Responsiveness & UX Polish (Sprint 16)
+- **Accessible Mobile Navigation:** Hamburger drawers in `MainHeader`, `InstructorHeader`, and the `LearningWorkspace` curriculum sidebar with Escape dismissal, focus restoration, ARIA semantics, and zero horizontal overflow across 320px–1440px viewports.
+- **Notifications & Fallback States:** Non-blocking `sonner` toasts across mutations, pulsing loading skeletons, and branded empty states with next-action CTAs.
 
 ### Analytics & Reporting Engine
 - **Instructor Analytics Dashboard (`/instructor/analytics`):** Real-time KPIs distinguishing:
@@ -152,10 +162,14 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
    ```bash
    cp .env.example .env.local
    ```
-   Edit `.env.local` with your Supabase project credentials:
+   Edit `.env.local` with your Supabase project credentials and optional server-side Gemini AI configuration:
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-or-anon-key
+
+   # Server-side only (never prefix with NEXT_PUBLIC_)
+   GEMINI_API_KEY=your-gemini-api-key
+   GEMINI_MODEL=gemini-2.5-flash
    ```
    > **Security Note:** Never commit `.env.local` or real API keys to version control. The repository `.gitignore` automatically excludes all local environment files.
 
@@ -170,8 +184,8 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
 | `npm run start` | Starts the Next.js production server |
 | `npm run typecheck` | Executes strict TypeScript compilation verification (`tsc --noEmit`) |
 | `npm run lint` | Runs ESLint across the codebase |
-| `npm test` | Executes the 80-assertion unit, service, cache, and security test suite |
-| `npm run test:e2e` | Executes the 30-workflow Playwright browser E2E test suite |
+| `npm test` | Executes the 104-test unit, service, cache, AI quiz, and security test suite |
+| `npm run test:e2e` | Executes the 47-test Playwright browser E2E test suite |
 
 ---
 
@@ -191,9 +205,10 @@ All verification gates have executed with 100% pass rates:
 ```text
 ✓ TypeScript Typecheck: 0 errors
 ✓ ESLint Analysis: 0 errors, 0 warnings
-✓ Unit & Security Tests: 80 passed (0 failed)
-✓ Playwright Browser E2E Tests: 30 passed (0 failed)
-✓ Next.js Production Build: Compiled in 5.4s (Turbopack)
+✓ Unit & Security Tests: 104 passed (0 failed) — including 24 AI quiz tests
+✓ Playwright Browser E2E Tests: 47 passed (0 failed)
+✓ Multi-Viewport Overflow Audit: 45/45 checks passed (0 overflows across 320px–1440px)
+✓ Next.js Production Build: Compiled cleanly (Turbopack)
 ```
 
 > **Testing Disclosure:** End-to-end tests in `tests/e2e` utilize browser-level route mocking and isolated test cookies to verify user journeys without mutating live databases. Local database integration tests (`npx supabase test db`) require an active local Docker Desktop daemon.
@@ -206,13 +221,15 @@ EduCore is configured for seamless Vercel deployment:
 - No build-time database secrets or private credentials are required.
 - App Router static and dynamic routes compile cleanly with Next.js 16.4.6.
 - Application logic has zero dependencies on local Docker or host-specific daemons.
-- Required Vercel environment variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- Required Vercel environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and server-side `GEMINI_API_KEY` (optional `GEMINI_MODEL`).
+- *Note:* Never expose `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix. Ensure `GEMINI_API_KEY` is added to **Production** (not just Preview) before deploying `main`.
 
 ---
 
 ## 10. Documentation Index
 
 - [`Prompts.md`](Prompts.md) — Comprehensive AI architecture prompt log and implementation decisions.
+- [`docs/sprint-16-ai-polish.md`](docs/sprint-16-ai-polish.md) — Sprint 16 Track A mobile responsiveness, AI practice quiz generator, UX polish, and verification summary.
 - [`docs/sprint-15-database-schema.md`](docs/sprint-15-database-schema.md) — Stage 1 database schema, RLS policies, and migration specifications.
 - [`docs/sprint-15-tanstack-query.md`](docs/sprint-15-tanstack-query.md) — Stage 2 server-state architecture and data access layer guide.
 - [`docs/sprint-15-instructor-studio.md`](docs/sprint-15-instructor-studio.md) — Stage 3A Instructor Studio implementation guide.

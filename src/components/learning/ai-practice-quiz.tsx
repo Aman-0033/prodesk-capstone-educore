@@ -97,7 +97,7 @@ export function AiPracticeQuiz({
 
   return (
     <div
-      className="rounded-2xl border border-gray-800 bg-gray-900/90 p-6 shadow-md space-y-6"
+      className="rounded-2xl border border-gray-800 bg-gray-900/90 p-4 sm:p-6 shadow-md space-y-6"
       data-testid="ai-practice-quiz-panel"
       id="ai-practice-quiz"
     >
@@ -157,27 +157,46 @@ export function AiPracticeQuiz({
             variant="outline"
             size="sm"
             onClick={handleGenerateQuiz}
-            className="mt-2"
+            className="mt-2 border-gray-700 bg-gray-900/60 text-gray-100 hover:bg-gray-800 hover:text-white"
           >
             Generate Practice Quiz
           </Button>
         </div>
       )}
 
-      {/* State B: Loading State */}
+      {/* State B: Loading State (Spinner + Layout-Preserving Skeletons) */}
       {isGeneratingQuiz && (
         <div
-          className="py-12 text-center space-y-4 rounded-xl border border-gray-800 bg-gray-950/50 p-6"
+          className="space-y-4 rounded-xl border border-gray-800 bg-gray-950/50 p-4 sm:p-6"
           data-testid="quiz-loading-state"
+          aria-live="polite"
+          aria-busy="true"
         >
-          <div className="w-10 h-10 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-white">
-              Generating your quiz...
-            </h3>
-            <p className="text-xs text-gray-400">
-              Analyzing lesson objectives and structuring five high-yield questions with Gemini AI.
-            </p>
+          <div className="flex flex-col items-center text-center space-y-2 pb-2">
+            <div className="w-9 h-9 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-white">
+                Generating your quiz...
+              </h3>
+              <p className="text-xs text-gray-400">
+                Analyzing lesson objectives and structuring five high-yield questions with Gemini AI.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-3 animate-pulse" aria-hidden="true">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-gray-800/80 bg-gray-900/50 p-4 space-y-3"
+              >
+                <div className="h-3 w-24 bg-gray-800 rounded" />
+                <div className="h-4 w-3/4 bg-gray-800 rounded" />
+                <div className="space-y-2 pt-1">
+                  <div className="h-9 w-full bg-gray-800/70 rounded-lg" />
+                  <div className="h-9 w-full bg-gray-800/70 rounded-lg" />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -241,12 +260,12 @@ export function AiPracticeQuiz({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleRetryQuiz}
-                  className="flex items-center gap-1.5 text-xs"
+                  className="flex items-center gap-1.5 text-xs border-gray-700 bg-gray-900/60 text-gray-100 hover:bg-gray-800 hover:text-white"
                   data-testid="retry-quiz-button"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -276,7 +295,7 @@ export function AiPracticeQuiz({
               return (
                 <div
                   key={qIdx}
-                  className="rounded-xl border border-gray-800 bg-gray-950/40 p-5 space-y-4"
+                  className="rounded-xl border border-gray-800 bg-gray-950/40 p-4 sm:p-5 space-y-4"
                   data-testid={`quiz-question-${qIdx}`}
                 >
                   {/* Question Header */}
@@ -296,6 +315,11 @@ export function AiPracticeQuiz({
                           <Badge variant="success" className="text-xs flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Correct</span>
+                          </Badge>
+                        ) : !hasSelected ? (
+                          <Badge variant="warning" className="text-xs flex items-center gap-1">
+                            <AlertCircle className="w-3 h-3" />
+                            <span>Unanswered</span>
                           </Badge>
                         ) : (
                           <Badge variant="danger" className="text-xs flex items-center gap-1">

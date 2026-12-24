@@ -386,8 +386,35 @@ Core Deliverables:
    - Integrated `sonner` via `Toaster` provider in `QueryProvider`.
    - Replaced all mutation callbacks in `use-courses.ts`, `use-lessons.ts`, `use-enrollments.ts`, `learning-workspace.tsx`, and `cover-uploader.tsx` with branded rich toasts.
 4. **Test Suite & Verification:**
-   - Unit tests (`tests/unit/quiz.test.mjs`): 13/13 passing (100% of 93 total project unit tests passing).
-   - Playwright E2E tests: verified hamburger interactions across 320px–1440px viewports, empty states, and quiz flow.
-   - Typecheck (`tsc --noEmit`): 0 errors. Lint (`next lint`): 0 errors. Turbopack Build: successful.
+   - Unit tests (`tests/unit/quiz.test.mjs`): 24/24 passing (104/104 total project unit tests passing).
+   - Playwright E2E tests: 47/47 passing across all 5 suites (hamburger interactions, 320px–1440px viewports, empty states, analytics, CRUD, and practice quiz flow).
+   - Typecheck (`tsc --noEmit`): 0 errors. Lint (`eslint`): 0 errors, 0 warnings. Turbopack Build: successful.
+
+---
+
+## Prompt 14 — Sprint 16 Final QA, Visual Inspection & Bug-Fix Audit
+
+**Purpose:** Audit Sprint 16 against every Track A requirement, catch subtle runtime/visual/accessibility bugs across real mobile and laptop screenshots, and prepare the branch for release.
+
+```text
+Audit the entire EduCore Sprint 16 implementation on branch sprint-16-ai-polish
+against Track A requirements under the strict code freeze:
+1. Verify mobile responsiveness across 320px, 393px (iPhone 14 Pro), 768px, 1024px, and 1440px
+   with Playwright overflow checks and screenshot inspection.
+2. Verify server-side AI quiz security, strict Zod validation, cooldown reservation,
+   error sanitization, and client/server boundaries.
+3. Check toast coverage, loading states/skeletons, and branded empty states.
+4. Fix any confirmed runtime, contrast, wrapping, or accessibility defects without
+   introducing new routes, macro-features, or database changes.
+5. Verify typecheck, lint, unit tests, production build, and Playwright E2E,
+   and report exact git/Vercel release prerequisites.
+```
+
+**Decisions & Fixes Recorded:**
+1. **Runtime Fix (`learning-workspace.tsx`):** Fixed infinite bookmark `PATCH` loop caused by unstable `updateBookmarkMutation` object in `useEffect` dependencies by using stable `mutate` guarded by a per-`(enrollmentId, lessonId)` ref.
+2. **Dark-Surface Contrast Fix (`learning-workspace.tsx`, `ai-practice-quiz.tsx`):** Fixed invisible dark-text-on-dark-background `outline` buttons (e.g., `"Mark as Incomplete"`) under light OS color schemes.
+3. **Visual & Layout Polish (`instructor-analytics-dashboard.tsx`, `instructor-header.tsx`, `auth/layout.tsx`, `course-catalog-view.tsx`, dialogs/forms):** Fixed literal JSX string in analytics tooltip `title`, improved KPI grid (`grid-cols-2 sm:grid-cols-4`), balanced mobile date-filter pills (2×2), shifted instructor desktop nav to `lg:` and email badge to `xl:` with `whitespace-nowrap shrink-0` to eliminate 1024px wrapping/clipping, removed duplicate mobile sub-nav strip, added `px-4` mobile padding on auth pages, replaced stale Sprint 14/15 copy, added layout-preserving quiz skeleton loaders and `"Unanswered"` badge state, and ensured action bars wrap cleanly at 320px.
+4. **Accessibility & Toast Coverage (`main-header.tsx`, `instructor-header.tsx`, `learning-workspace.tsx`, `modal.tsx`, `use-lessons.ts`, `use-enrollments.ts`, `cover-uploader.tsx`):** Added Escape focus restoration, pathname-based drawer auto-close, `aria-labelledby`/`aria-expanded`/`aria-controls`/`role="dialog"`, and toast feedback for lesson reorder, unenrollment, cover validation errors, and sign-out failures.
+5. **Release Blockers Flagged:** Confirmed `main` and Vercel production are still on Sprint 15 (`f673889`), and `GEMINI_API_KEY` is currently configured only in Vercel `Preview (sprint-16-ai-polish)` — merging to `main` and adding `GEMINI_API_KEY` to Vercel Production remain approval-gated release steps.
 
 

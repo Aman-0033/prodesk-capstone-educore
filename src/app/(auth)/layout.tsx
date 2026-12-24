@@ -7,7 +7,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gray-50 dark:bg-gray-950">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex items-center justify-center gap-2 mb-2">
           <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-blue-600 text-white">
@@ -18,7 +18,7 @@ export default function AuthLayout({
           </span>
         </div>
         <p className="text-center text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
-          Sprint 14 Walking Skeleton
+          Enterprise Learning Management Platform
         </p>
       </div>
 

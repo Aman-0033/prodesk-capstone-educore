@@ -126,12 +126,16 @@ export function useReorderLessons() {
   >({
     mutationFn: ({ courseId, updates }) => reorderLessons(courseId, updates),
     onSuccess: (_, { courseId }) => {
+      toast.success("Lesson order updated");
       queryClient.invalidateQueries({
         queryKey: queryKeys.lessons.byCourse(courseId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(courseId),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to reorder lessons: ${err.message}`);
     },
   });
 }

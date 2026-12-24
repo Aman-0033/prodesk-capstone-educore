@@ -116,23 +116,23 @@ sequenceDiagram
     end
     SA->>Svc: generatePracticeQuizForLesson(userId, courseId, lessonId)
     Svc->>Svc: Validate UUIDs with Zod schema
-    Svc->>Svc: Check 30s in-memory user cooldown
-    alt Cooldown Active
-        Svc-->>UI: Error: Wait X seconds before retry
-    end
     Svc->>DB: Fetch course & lesson text metadata
     Svc->>DB: Verify enrollment OR instructor ownership OR public preview
     alt Not Authorized
         Svc-->>UI: Error: Access denied / Enrollment required
     end
     Svc->>Svc: Bound educational text (30 - 4000 characters)
+    Svc->>Svc: Check GEMINI_API_KEY & 30s in-memory user cooldown
+    alt Cooldown Active
+        Svc-->>UI: Error: Wait X seconds before retry
+    end
+    Svc->>Svc: Reserve cooldown timestamp (recordCooldown)
     Svc->>AI: ai.models.generateContent(model, prompt, systemInstruction, jsonMime)
     AI-->>Svc: Structured JSON text
     Svc->>Svc: parseAndValidateQuizResponse() via quizResponseSchema
     alt Validation Fails
         Svc-->>UI: Error: Malformed AI quiz response
     end
-    Svc->>Svc: recordCooldown(userId)
     Svc-->>UI: { success: true, data: { questions: [...] } }
     UI->>UI: Render 5 interactive question cards
     Learner->>UI: Selects answers & clicks "Submit Quiz"
@@ -180,7 +180,7 @@ sequenceDiagram
 - Built an in-memory 30-second cooldown tracker:
   - Keyed by authenticated `user.id`.
   - Rejects rapid clicks with `Please wait X seconds before generating another practice quiz.`.
-  - Timestamp is recorded only upon *successful* generation, ensuring failed attempts do not lock out learners.
+  - Timestamp is reserved immediately *before* the external Gemini API call (after auth, authorization, content sufficiency, and API key checks), ensuring both successful and failed/malformed attempts are throttled without consuming quota on unauthorized or trivially short lessons.
 
 ### Pure Ephemeral State
 - Quizzes, user selections, and calculated scores exist strictly in client-side React component state (`ai-practice-quiz.tsx`).
@@ -194,24 +194,35 @@ sequenceDiagram
 Defined in `src/lib/validation/quiz.ts`:
 
 ```typescript
-export const quizQuestionSchema = z.object({
-  question: z.string().trim().min(5, "Question text must be at least 5 characters long"),
-  options: z
-    .array(z.string().trim().min(1, "Option text cannot be empty"))
-    .length(4, "Each question must contain exactly 4 options"),
-  correctAnswerIndex: z
-    .number()
-    .int("Correct answer index must be an integer")
-    .min(0, "Index must be between 0 and 3")
-    .max(3, "Index must be between 0 and 3"),
-  explanation: z.string().trim().min(5, "Explanation must be at least 5 characters long"),
-});
+export const quizQuestionSchema = z
+  .object({
+    question: z.string().trim().min(1, "Question text cannot be empty"),
+    options: z
+      .array(z.string().trim().min(1, "Option text cannot be empty"))
+      .length(4, "Each question must contain exactly 4 options")
+      .refine(
+        (opts) => {
+          const normalized = opts.map((opt) => opt.trim().toLowerCase());
+          return new Set(normalized).size === opts.length;
+        },
+        { message: "All options must be distinct" }
+      ),
+    correctAnswerIndex: z
+      .number()
+      .int("Answer index must be an integer")
+      .min(0, "Answer index cannot be less than 0")
+      .max(3, "Answer index cannot exceed 3"),
+    explanation: z.string().trim().min(1, "Explanation text cannot be empty"),
+  })
+  .strict();
 
-export const quizResponseSchema = z.object({
-  questions: z
-    .array(quizQuestionSchema)
-    .length(5, "Quiz must contain exactly 5 questions"),
-});
+export const quizResponseSchema = z
+  .object({
+    questions: z
+      .array(quizQuestionSchema)
+      .length(5, "Quiz must contain exactly 5 questions"),
+  })
+  .strict();
 ```
 
 ### Parsing Pipeline:
@@ -253,31 +264,30 @@ export const quizResponseSchema = z.object({
 
 ## 8. Verification & Testing Summary
 
-### 1. Unit Test Suite (`node --test tests/unit/*.test.mjs`)
-- **Total Passing Tests:** 93 / 93 tests across 13 test suites (100% pass rate).
-- **Quiz Specific Suite (`tests/unit/quiz.test.mjs`):** 13 comprehensive tests:
-  - Validates `quizResponseSchema` accepts compliant 5-question / 4-option payloads.
-  - Rejects quizzes with fewer or greater than 5 questions.
-  - Rejects questions with fewer or greater than 4 options.
-  - Rejects out-of-bounds `correctAnswerIndex` (<0 or >3) and non-integers.
-  - Strips markdown code fences from AI responses.
-  - Validates in-memory 30s cooldown logic and retry calculation.
-  - Validates `calculateQuizScore` percentage and correct count math.
-  - Enforces text length limits (rejecting <30 chars, capping at 4,000 chars).
-  - Validates Server Action authentication and enrollment authorization checks.
+### 1. Unit Test Suite (`node --import ./tests/loader.mjs --test tests/unit/*.test.mjs`)
+- **Total Passing Tests:** 104 / 104 tests across 13 test suites (100% pass rate).
+- **Quiz Specific Suite (`tests/unit/quiz.test.mjs`):** 24 comprehensive tests covering:
+  - Strict Zod schemas (`quizQuestionSchema`, `quizResponseSchema`, `generateQuizInputSchema`) rejecting wrong counts, duplicate/case-insensitive options, empty fields, out-of-bounds/non-integer indices, and unexpected keys.
+  - Markdown code-fence stripping and malformed/incomplete JSON rejection.
+  - 30s per-user cooldown reservation before Gemini requests (including failed and malformed provider responses) while avoiding cooldown consumption on unauthenticated, unauthorized, or insufficient-content calls.
+  - `calculateQuizScore` math, missing API key handling, error message sanitization, and diagnostic redaction (`sanitizeDiagnosticMessage`).
+  - `server-only` boundary enforcement, absence of `NEXT_PUBLIC_` Gemini keys, and ephemeral non-persistent quiz state.
 
 ### 2. End-to-End Suite (`npx playwright test`)
-- **Total Passing Tests:** 43 / 43 tests across 4 test suites (100% pass rate):
-  - `tests/e2e/responsive-and-ai.spec.ts`: 13 passed (hamburger menu, 7 viewports audit, empty states, practice quiz interactive flow).
+- **Total Passing Tests:** 47 / 47 tests across 5 test suites (100% pass rate):
+  - `tests/e2e/responsive-and-ai.spec.ts`: 17 passed (hamburger menu, 7 viewports audit including 1024px transition, empty states, interactive practice quiz flow).
   - `tests/e2e/learner-experience.spec.ts`: 7 passed (catalog search, detail view, enrollment, workspace progress, security boundaries).
   - `tests/e2e/instructor-studio.spec.ts`: 12 passed (course CRUD, curriculum CRUD, reordering, delete cascades, RLS handling).
   - `tests/e2e/analytics.spec.ts`: 6 passed (KPI cards, date range filtering, empty state CTAs, learner analytics).
   - `tests/e2e/auth.spec.ts`: 5 passed (route protection, login/register forms, validation errors).
 
-### 3. Static Analysis & Build Verification
+### 3. Visual Screenshot & Overflow Audit (Playwright)
+- Verified **45 / 45** route × viewport checks (`/login`, `/register`, `/courses`, `/courses/[slug]`, `/dashboard`, `/learn/[courseId]/[lessonId]`, `/instructor`, `/instructor/analytics`, `/instructor/courses/new` at 320px, 393px iPhone 14 Pro, 768px, 1024px, 1440px): **0 horizontal overflows**.
+
+### 4. Static Analysis & Build Verification
 - **TypeScript:** `npm run typecheck` (`tsc --noEmit`) -> **0 errors**.
-- **ESLint:** `npm run lint` (`next lint`) -> **0 errors, 0 warnings**.
-- **Turbopack Build:** `npm run build` -> **Compiled successfully in 2.7s**, all 16 dynamic/static App Router pages generated cleanly.
+- **ESLint:** `npm run lint` (`eslint`) -> **0 errors, 0 warnings**.
+- **Turbopack Build:** `npm run build` -> **compiled cleanly**, all App Router routes generated.
 
 ---
 
@@ -305,8 +315,25 @@ GEMINI_MODEL=gemini-2.5-flash
 
 ---
 
-## 10. Known Limitations & Recommended Future Work
+## 10. Known Limitations, Release Checklist & Recommended Future Work
 
+### Production Release Checklist (Pending Approval)
+- [ ] **Commit & Merge to `main`:** `main` and the live Vercel production alias are still on Sprint 15 commit `f673889`; merge `sprint-16-ai-polish` into `main` so production reflects Sprint 16.
+- [ ] **Configure `GEMINI_API_KEY` on Vercel Production:** Currently `GEMINI_API_KEY` is configured only for `Preview (sprint-16-ai-polish)`. Add it to Vercel **Production** (server-side only, never `NEXT_PUBLIC_`).
+- [ ] **Live Smoke Test & QA Demo:** Verify live mobile responsiveness and AI practice quiz generation against the configured production key.
+
+### Known Limitations & Recommended Future Work
 1. **In-Memory Rate Limiter:** The current 30-second cooldown is tracked in-memory per Node.js serverless instance. In multi-region or horizontally scaled serverless environments, users may hit distinct instances. *Recommended Future Work:* Back cooldown tracking with Upstash Redis or Supabase Edge Config.
 2. **Audio/Video Transcription:** The quiz generator relies strictly on textual lesson descriptions and titles. Lessons with empty descriptions cannot generate rich quizzes. *Recommended Future Work:* Implement asynchronous server-side transcription of private video assets via Gemini Multimodal API when explicitly requested.
 3. **Quiz History:** Quizzes are intentionally ephemeral to adhere to the Sprint 16 code freeze. *Recommended Future Work:* In a subsequent sprint with approved database migrations, introduce a `quiz_attempts` table to persist learner mastery trends over time.
+
+---
+
+## 11. Final Sprint 16 QA & Visual Polish Pass
+
+Subsequent audit and visual screenshot inspection (320px, 393px iPhone 14 Pro, 768px, 1024px, 1440px) identified and resolved:
+- **Bookmark Effect Loop (`learning-workspace.tsx`):** Replaced unstable `updateBookmarkMutation` dependency in `useEffect` with stable `mutate` guarded by a per-`(enrollmentId, lessonId)` ref to prevent repeated `PATCH /enrollments` calls.
+- **Dark-Surface Button Contrast (`learning-workspace.tsx`, `ai-practice-quiz.tsx`):** Applied explicit light-on-dark colors to `variant="outline"` buttons inside the always-dark learning workspace so `"Mark as Incomplete"` and navigation/retry buttons remain readable under light OS themes.
+- **Analytics KPI & Tooltip Fixes (`instructor-analytics-dashboard.tsx`):** Fixed literal `{analytics.overallCompletionRate}%` interpolation in tooltip `title`, balanced the KPI grid (`grid-cols-2 sm:grid-cols-4`), and switched mobile date filters to a balanced 2×2 grid.
+- **Header & Mobile Drawer Accessibility (`main-header.tsx`, `instructor-header.tsx`, `learning-workspace.tsx`, `modal.tsx`):** Added Escape focus return, auto-close on pathname change without effect state updates, `aria-label` / `aria-labelledby` / `aria-expanded` / `aria-controls`, removed redundant mobile sub-nav bar in `InstructorHeader`, shifted instructor desktop nav breakpoint to `lg:` and email badge to `xl:` so 1024px never wraps or clips `Sign out`, and added sign-out error toasts.
+- **Mobile Padding, Wrapping & UX Copy (`auth/layout.tsx`, `studio-overview.tsx`, `course-catalog-view.tsx`, `course-detail-view.tsx`, `learner-dashboard.tsx`, `learner-progress-analytics.tsx`, `cover-uploader.tsx`, `course-card.tsx`, `course-form.tsx`, `course-delete-dialog.tsx`, `lesson-delete-dialog.tsx`, `lesson-modal.tsx`, `use-lessons.ts`, `use-enrollments.ts`):** Added `px-4` mobile padding on auth pages, updated stale Sprint 14/15 labels, added `flex-wrap` on narrow action bars, singular/plural course count text, layout-preserving quiz skeleton loaders, `"Unanswered"` quiz badge distinction, and toast notifications for lesson reordering, cover validation errors, and unenrollment.

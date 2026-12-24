@@ -126,6 +126,7 @@ export function useCancelEnrollment() {
   >({
     mutationFn: ({ enrollmentId }) => cancelEnrollment(enrollmentId),
     onSuccess: (_, { learnerId, courseId }) => {
+      toast.info("Unenrolled from course.");
       queryClient.invalidateQueries({
         queryKey: queryKeys.enrollments.learner(learnerId),
       });

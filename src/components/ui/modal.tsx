@@ -21,6 +21,8 @@ export function Modal({
   children,
   maxWidth = "md",
 }: ModalProps) {
+  const titleId = React.useId();
+
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -57,6 +59,7 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
         className={cn(
           "relative w-full rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 transition-all z-10 overflow-hidden max-h-[calc(100dvh-2rem)] flex flex-col my-auto",
           maxWidthStyles[maxWidth]
@@ -66,7 +69,10 @@ export function Modal({
           <div className="flex items-start justify-between border-b border-gray-100 p-4 sm:p-5 dark:border-gray-800 shrink-0">
             <div className="pr-2">
               {title && (
-                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 leading-snug">
+                <h3
+                  id={titleId}
+                  className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 leading-snug"
+                >
                   {title}
                 </h3>
               )}
