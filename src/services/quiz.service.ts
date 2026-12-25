@@ -17,10 +17,50 @@ export interface QuizAiClient {
       config?: {
         systemInstruction?: string;
         responseMimeType?: string;
+        responseJsonSchema?: unknown;
       };
     }) => Promise<{ text?: string }>;
   };
 }
+
+/**
+ * JSON Schema passed to Gemini structured outputs so responses conform to
+ * `quizResponseSchema` instead of returning a bare array or renamed keys.
+ */
+export const QUIZ_RESPONSE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["questions"],
+  propertyOrdering: ["questions"],
+  properties: {
+    questions: {
+      type: "array",
+      minItems: 5,
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["question", "options", "correctAnswerIndex", "explanation"],
+        propertyOrdering: ["question", "options", "correctAnswerIndex", "explanation"],
+        properties: {
+          question: { type: "string" },
+          options: {
+            type: "array",
+            minItems: 4,
+            maxItems: 4,
+            items: { type: "string" },
+          },
+          correctAnswerIndex: {
+            type: "integer",
+            minimum: 0,
+            maximum: 3,
+          },
+          explanation: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
 
 /**
  * Lightweight server-side in-memory cooldown tracker (30 seconds per user).
@@ -341,9 +381,9 @@ export async function generatePracticeQuizForLesson(
 
   // 7. Build prompt and system instruction
   const systemInstruction =
-    "You are EduCore's educational quiz-generation assistant. Generate exactly five high-quality multiple-choice questions based exclusively on the supplied lesson content. Each question must have exactly four distinct answer options and exactly one correct answer. Provide a brief factual explanation. Do not introduce facts not supported by the supplied lesson material. Return only valid JSON matching the required schema. Do not include Markdown, code fences, introductory text, or additional properties.";
+    'You are EduCore\'s educational quiz-generation assistant. Generate exactly five high-quality multiple-choice questions based exclusively on the supplied lesson content. Each question must have exactly four distinct non-empty answer options and exactly one correct answer. Provide a brief factual explanation. Do not introduce facts not supported by the supplied lesson material. Return only a single JSON object matching this exact structure: {"questions":[{"question":"string","options":["string","string","string","string"],"correctAnswerIndex":0,"explanation":"string"}]}. The "questions" array must contain exactly 5 items and "correctAnswerIndex" must be an integer from 0 to 3. Do not return a top-level array, Markdown, code fences, introductory text, or additional properties.';
 
-  const prompt = `Generate a five-question practice quiz in JSON format based on the following verified lesson content:\n\n${boundedContent}`;
+  const prompt = `Generate a five-question practice quiz as a JSON object with a "questions" array based on the following verified lesson content:\n\n${boundedContent}`;
 
   const modelName = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
@@ -359,6 +399,7 @@ export async function generatePracticeQuizForLesson(
       config: {
         systemInstruction,
         responseMimeType: "application/json",
+        responseJsonSchema: QUIZ_RESPONSE_JSON_SCHEMA,
       },
     });
 

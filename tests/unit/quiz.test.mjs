@@ -15,6 +15,7 @@ import {
   clearCooldowns,
   sanitizeDiagnosticMessage,
   generatePracticeQuizForLesson,
+  QUIZ_RESPONSE_JSON_SCHEMA,
 } from "../../src/services/quiz.service.ts";
 
 // Helper fixture for a valid 5-question quiz
@@ -852,4 +853,50 @@ test("Architecture check: Quiz state is ephemeral and never introduces Supabase 
     false,
     "quiz.service.ts must not persist quiz scores to Supabase"
   );
+});
+
+test("Quiz service: passes structured responseJsonSchema and explicit object shape to Gemini", async () => {
+  clearCooldowns();
+  const originalApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-placeholder-key";
+  let capturedParams = null;
+
+  const mockAi = {
+    models: {
+      generateContent: async (params) => {
+        capturedParams = params;
+        return { text: JSON.stringify(validQuizData) };
+      },
+    },
+  };
+
+  try {
+    const res = await generatePracticeQuizForLesson(
+      "schema-check-user",
+      TEST_COURSE_ID,
+      TEST_LESSON_ID,
+      createMockSupabaseClient(),
+      mockAi
+    );
+
+    assert.equal(res.success, true);
+    assert.ok(capturedParams);
+    assert.equal(capturedParams.config?.responseMimeType, "application/json");
+    assert.deepEqual(capturedParams.config?.responseJsonSchema, QUIZ_RESPONSE_JSON_SCHEMA);
+    assert.equal(QUIZ_RESPONSE_JSON_SCHEMA.type, "object");
+    assert.deepEqual(QUIZ_RESPONSE_JSON_SCHEMA.required, ["questions"]);
+    assert.equal(QUIZ_RESPONSE_JSON_SCHEMA.properties.questions.minItems, 5);
+    assert.equal(QUIZ_RESPONSE_JSON_SCHEMA.properties.questions.maxItems, 5);
+    assert.equal(QUIZ_RESPONSE_JSON_SCHEMA.properties.questions.items.properties.options.minItems, 4);
+    assert.equal(QUIZ_RESPONSE_JSON_SCHEMA.properties.questions.items.properties.options.maxItems, 4);
+    assert.match(capturedParams.config?.systemInstruction || "", /"questions"/);
+    assert.match(capturedParams.config?.systemInstruction || "", /correctAnswerIndex/);
+  } finally {
+    clearCooldowns();
+    if (originalApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalApiKey;
+    }
+  }
 });
