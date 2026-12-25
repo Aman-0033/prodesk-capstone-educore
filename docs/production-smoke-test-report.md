@@ -75,12 +75,12 @@ Automated browser sessions via Playwright Chromium verified all public-facing en
 ### Detailed Route Inspections
 
 1. **Root Route (`/`):**
-   - Implemented in [page.tsx](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/src/app/page.tsx#L10-L17) with request-time session validation (`getVerifiedUser`).
+   - Implemented in [page.tsx](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/src/app/page.tsx#L10-L17) with request-time session validation (`getVerifiedUser`).
    - Anonymous visitors are cleanly redirected to `/login`.
    - No flash of unauthenticated content (FOUC).
 
 2. **Catalog Route (`/courses`):**
-   - Implemented in [page.tsx](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/src/app/courses/page.tsx#L14-L26) and rendered by `CourseCatalogView`.
+   - Implemented in [page.tsx](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/src/app/courses/page.tsx#L14-L26) and rendered by `CourseCatalogView`.
    - Hero header rendered: *"Learn with Direction. Advance Your Career."*
    - Interactive search input (`input[placeholder*="Search"]`) and category pills rendered.
    - TanStack Query executed client-side fetch to Supabase endpoint `rest/v1/courses`.
@@ -96,7 +96,7 @@ Automated browser sessions via Playwright Chromium verified all public-facing en
 
 ## 3. Protected Route Verification (Anonymous Visitor)
 
-EduCore enforces route-level authentication guards via [proxy.ts](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/src/proxy.ts#L8-L10) invoking [middleware.ts](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/src/lib/supabase/middleware.ts#L72-L86). Each protected route was visited without auth cookies to confirm immediate interception and appropriate redirection.
+EduCore enforces route-level authentication guards via [proxy.ts](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/src/proxy.ts#L8-L10) invoking [middleware.ts](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/src/lib/supabase/middleware.ts#L72-L86). Each protected route was visited without auth cookies to confirm immediate interception and appropriate redirection.
 
 | Protected Path | Interception | Final Redirect URL | Preserved `redirectTo` Query | Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -126,7 +126,7 @@ Production database interaction was inspected both through network inspection du
 - **Upstream Service Time:** 490ms
 
 ### Draft Course Isolation & RLS Verification
-- Evaluated database migration [20261123145000_create_educore_schema.sql](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/supabase/migrations/20261123145000_create_educore_schema.sql#L730-L735):
+- Evaluated database migration [20261123145000_create_educore_schema.sql](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/supabase/migrations/20261123145000_create_educore_schema.sql#L730-L735):
   ```sql
   CREATE POLICY "Published courses viewable by all, drafts by owner or enrolled"
     ON public.courses FOR SELECT
@@ -135,7 +135,7 @@ Production database interaction was inspected both through network inspection du
       OR (auth.uid() IS NOT NULL AND auth.uid() = instructor_id)
     );
   ```
-- Application query filter in [course.service.ts](file:///D:/My%20Company%20work/Sprint%2015%20(%20Educore)/src/services/course.service.ts#L61) enforces `.eq("status", "published")`.
+- Application query filter in [course.service.ts](https://github.com/Aman-0033/prodesk-capstone-educore/blob/f67388901ee11a31ced53a3811ea069bdd2c2e40/src/services/course.service.ts#L61) enforces `.eq("status", "published")`.
 - **Direct Anonymous Isolation Test:** An explicit PostgREST query requesting `status = 'draft'` via the public client returned `0` records. Draft courses cannot be discovered or read by anonymous visitors.
 
 ### Supabase Error Handling
