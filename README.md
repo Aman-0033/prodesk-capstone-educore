@@ -3,7 +3,7 @@
 > **Tagline:** Learn with direction. Teach with impact.  
 > **Engineering Track:** Advanced Frontend Specialist  
 > **Repository:** `prodesk-capstone-educore`  
-> **Release Status:** Sprint 16 AI Injection & UX Polish Verified (Branch: `sprint-16-ai-polish`; `main` merge & Production `GEMINI_API_KEY` pending approval)  
+- **Release Status:** Sprint 16 AI Injection, Staging Provisioning & Live Gemini Verification Complete (Branch: `sprint-16-ai-polish`, PR targeting `main`; Production remains on Sprint 15 `f67388901ee11a31ced53a3811ea069bdd2c2e40`)  
 
 ---
 
@@ -51,10 +51,12 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
 - **Progress Tracking & Resume Playback:** Video playback position saved every 15s (`last_position_seconds >= 0`). Automatically resumes playback from the last checkpoint upon reload.
 
 ### AI Practice Quiz Generator (Sprint 16)
-- **Server-Side Gemini Integration:** Uses the official `@google/genai` SDK via a Next.js Server Action (`src/app/(protected)/learn/actions.ts`) and `server-only` service (`src/services/quiz.service.ts`). `GEMINI_API_KEY` never enters the client bundle.
-- **Strict Authorization & Bounding:** Verifies authenticated identity, course ownership / enrollment / public preview access, and bounds textual lesson context (30–4,000 characters) fetched solely from Supabase.
-- **Validated Structured Output:** Enforces strict Zod validation (`quizResponseSchema`) for exactly 5 questions, 4 distinct options each, integer answer index (`0–3`), and concise explanations, plus 30-second per-user in-memory cooldown and sanitized error handling.
-- **Ephemeral Client State:** Interactive answering, scoring, `"Unanswered"` / `"Incorrect"` feedback, retry, and layout-preserving loading skeletons run strictly in client memory with zero database schema changes.
+- **Server-Side Gemini Integration:** Uses the official `@google/genai` SDK (`gemini-2.5-flash` default) via a Next.js Server Action (`src/app/(protected)/learn/actions.ts`) and `server-only` service (`src/services/quiz.service.ts`). `GEMINI_API_KEY` never enters the client bundle.
+- **Strict Authorization & Bounding:** Verifies authenticated identity (`getVerifiedUser()`), course ownership / active enrollment / public preview access, and bounds textual lesson context (30–4,000 characters) fetched solely from Supabase.
+- **Structured Output & Validation:** Passes `QUIZ_RESPONSE_JSON_SCHEMA` (`responseJsonSchema`) with `responseMimeType: "application/json"` plus explicit JSON object instructions, and validates output with strict Zod (`quizResponseSchema`) for exactly 5 questions, 4 unique options each, integer answer index (`0–3`), and non-empty explanations.
+- **Cooldown & Error Safety:** Reserves a 30-second per-user in-memory cooldown immediately before external Gemini requests (throttling both successful and failed attempts) and maps provider exceptions to sanitized client messages with redacted server diagnostics.
+- **Ephemeral Client State:** Interactive answering, scoring, `"Unanswered"` / `"Incorrect"` feedback, retry, and layout-preserving loading skeletons run strictly in client memory with zero database schema changes or Supabase writes.
+- **Live Staging Verification:** Verified end-to-end against hosted `EduCore-Staging` (`vqfppfcnwuwbrtrnqmkr`) and real `gemini-2.5-flash` on Vercel Preview (`ac5cba32ccd5af724ad1cae96a331b38a29d8a28`): 5/5 schema-valid questions, 3/5 (60%) & 5/5 (100%) scoring, retry reset, 30s cooldown rejection and recovery, authorization rejections, and zero secret leaks. See [`docs/sprint-16-staging-and-live-gemini-report.md`](docs/sprint-16-staging-and-live-gemini-report.md).
 
 ### Mobile Responsiveness & UX Polish (Sprint 16)
 - **Accessible Mobile Navigation:** Hamburger drawers in `MainHeader`, `InstructorHeader`, and the `LearningWorkspace` curriculum sidebar with Escape dismissal, focus restoration, ARIA semantics, and zero horizontal overflow across 320px–1440px viewports.
@@ -148,7 +150,7 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/YOUR_GITHUB_USERNAME/prodesk-capstone-educore.git
+   git clone https://github.com/Aman-0033/prodesk-capstone-educore.git
    cd prodesk-capstone-educore
    ```
 
@@ -184,7 +186,7 @@ EduCore is a production-grade, role-aware Learning Management System (LMS) built
 | `npm run start` | Starts the Next.js production server |
 | `npm run typecheck` | Executes strict TypeScript compilation verification (`tsc --noEmit`) |
 | `npm run lint` | Runs ESLint across the codebase |
-| `npm test` | Executes the 104-test unit, service, cache, AI quiz, and security test suite |
+| `npm test` | Executes the 105-test unit, service, cache, AI quiz, and security test suite |
 | `npm run test:e2e` | Executes the 47-test Playwright browser E2E test suite |
 
 ---
@@ -205,13 +207,15 @@ All verification gates have executed with 100% pass rates:
 ```text
 ✓ TypeScript Typecheck: 0 errors
 ✓ ESLint Analysis: 0 errors, 0 warnings
-✓ Unit & Security Tests: 104 passed (0 failed) — including 24 AI quiz tests
-✓ Playwright Browser E2E Tests: 47 passed (0 failed)
+✓ Unit & Security Tests: 105 passed (0 failed) — including 25 AI quiz tests
+✓ Playwright Browser E2E Tests: 47 passed (0 failed) — mocked route/cookie fixtures
 ✓ Multi-Viewport Overflow Audit: 45/45 checks passed (0 overflows across 320px–1440px)
 ✓ Next.js Production Build: Compiled cleanly (Turbopack)
+✓ Hosted Staging pgTAP (EduCore-Staging vqfppfcnwuwbrtrnqmkr): 90/90 assertions passed (transactional rollback)
+✓ Live Gemini Preview E2E (gemini-2.5-flash, ac5cba3): 5/5 Zod-valid questions, scoring, retry, cooldown & recovery, authz & secret scan passed
 ```
 
-> **Testing Disclosure:** End-to-end tests in `tests/e2e` utilize browser-level route mocking and isolated test cookies to verify user journeys without mutating live databases. Local database integration tests (`npx supabase test db`) require an active local Docker Desktop daemon.
+> **Testing Disclosure:** End-to-end tests in `tests/e2e` utilize browser-level route mocking and isolated test cookies to verify user journeys without mutating live databases. Real Google Gemini (`gemini-2.5-flash`) generation, cooldown, authorization, and secret-leak verification were executed separately against hosted staging (`EduCore-Staging`, `vqfppfcnwuwbrtrnqmkr`) and Vercel Preview; see [`docs/sprint-16-staging-and-live-gemini-report.md`](docs/sprint-16-staging-and-live-gemini-report.md). Local `npx supabase test db` requires an active Docker Desktop daemon.
 
 ---
 
@@ -230,6 +234,7 @@ EduCore is configured for seamless Vercel deployment:
 
 - [`Prompts.md`](Prompts.md) — Comprehensive AI architecture prompt log and implementation decisions.
 - [`docs/sprint-16-ai-polish.md`](docs/sprint-16-ai-polish.md) — Sprint 16 Track A mobile responsiveness, AI practice quiz generator, UX polish, and verification summary.
+- [`docs/sprint-16-staging-and-live-gemini-report.md`](docs/sprint-16-staging-and-live-gemini-report.md) — Sprint 16 hosted staging provisioning (`vqfppfcnwuwbrtrnqmkr`), pgTAP verification, and live Gemini Preview test report.
 - [`docs/sprint-15-database-schema.md`](docs/sprint-15-database-schema.md) — Stage 1 database schema, RLS policies, and migration specifications.
 - [`docs/sprint-15-tanstack-query.md`](docs/sprint-15-tanstack-query.md) — Stage 2 server-state architecture and data access layer guide.
 - [`docs/sprint-15-instructor-studio.md`](docs/sprint-15-instructor-studio.md) — Stage 3A Instructor Studio implementation guide.

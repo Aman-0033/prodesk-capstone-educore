@@ -417,4 +417,31 @@ against Track A requirements under the strict code freeze:
 4. **Accessibility & Toast Coverage (`main-header.tsx`, `instructor-header.tsx`, `learning-workspace.tsx`, `modal.tsx`, `use-lessons.ts`, `use-enrollments.ts`, `cover-uploader.tsx`):** Added Escape focus restoration, pathname-based drawer auto-close, `aria-labelledby`/`aria-expanded`/`aria-controls`/`role="dialog"`, and toast feedback for lesson reorder, unenrollment, cover validation errors, and sign-out failures.
 5. **Release Blockers Flagged:** Confirmed `main` and Vercel production are still on Sprint 15 (`f673889`), and `GEMINI_API_KEY` is currently configured only in Vercel `Preview (sprint-16-ai-polish)` — merging to `main` and adding `GEMINI_API_KEY` to Vercel Production remain approval-gated release steps.
 
+---
+
+## Prompt 15 — Sprint 16 Staging Provisioning, Live Gemini Verification & PR Preparation
+
+**Purpose:** Provision an isolated free-tier Supabase staging project, connect Vercel Preview (`sprint-16-ai-polish`) to staging without touching Production, run live Gemini (`gemini-2.5-flash`) end-to-end verification, fix any verified live blocker minimally, synchronize documentation, and open the Sprint 16 Pull Request targeting `main`.
+
+```text
+Provision hosted EduCore-Staging Supabase project (free tier only, $0/mo, no paid addons)
+in ap-northeast-2 under org tfbrcvkobmyegzzdqnez. Apply the two approved Sprint 15
+migrations verbatim, verify RLS/triggers/buckets/grants and execute the 90-assertion
+pgTAP suite safely against staging. Configure branch-specific Vercel Preview overrides
+for sprint-16-ai-polish while keeping Production (rbifxlnndafdwlpygefv / main f673889)
+completely untouched. Run live Gemini 2.5 Flash quiz generation, scoring, retry, cooldown,
+recovery, authorization, and client credential security verification via Playwright.
+Document results in docs/sprint-16-staging-and-live-gemini-report.md, synchronize
+docs/sprint-16-ai-polish.md, README.md, Prompts.md, and package.json metadata,
+re-run the full local verification suite, and open the PR from sprint-16-ai-polish
+into main without merging.
+```
+
+**Decisions & Outcomes Recorded:**
+1. **Isolated Staging (`vqfppfcnwuwbrtrnqmkr`):** Provisioned `EduCore-Staging` on the Supabase Free plan (2/2 active projects, 0 paid addons, PostgreSQL `17.12.0.012`), applied `20261123145000_create_educore_schema.sql` and `20261123150000_backfill_existing_auth_profiles.sql` via the IPv4 session pooler (`aws-1-ap-northeast-2.pooler.supabase.com:5432`), verified all 5 RLS-enabled tables, 21 policies, 9 `_internal` helpers, 12 triggers, 2 storage buckets (`lesson-media` private), and 8 storage policies, and ran all 90 assertions from `01_schema_and_rls.test.sql` inside a rolled-back transaction (**90/90 passed**, zero residue).
+2. **Vercel Preview Overrides & QA Fixtures:** Added `Config` overrides for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` scoped strictly to `Preview (sprint-16-ai-polish)`. Stored staging DB and QA instructor credentials exclusively in Windows Credential Manager. Created staging instructor `a54684d1-69e5-436b-acae-1694656e5390`, draft course `3eca7cdc-014e-4c7c-829d-f9b5830dae38`, and lesson `fc49859b-9836-49df-8e58-a1bbaad39205` via the actual UI; deleted the temporary unauthorized learner account after Test D.
+3. **Minimal Live Blocker Fix (`ac5cba32ccd5af724ad1cae96a331b38a29d8a28`):** Live testing on `dpl_DRjHrQaXWqn4cUXNFcwWEVWZR3sA` caught a transient Google `503 UNAVAILABLE` (sanitized & cooldown-throttled) followed by `Invalid input: expected object, received array` because `generateContent` lacked `responseJsonSchema`. Added `QUIZ_RESPONSE_JSON_SCHEMA` and explicit `{ "questions": [...] }` instructions to `src/services/quiz.service.ts` plus unit coverage in `tests/unit/quiz.test.mjs`.
+4. **Live Gemini Verification (`dpl_3ycE4JT638EUc3PvLgEpBEGvzSYz`, `READY`):** Verified real `gemini-2.5-flash` 5-question generation passing `quizResponseSchema` (`5.52s`), `3/5 (60%)` and `5/5 (100%)` scoring, retry reset, 30s cooldown rejection (`"Please wait 22 seconds..."`) and recovery (`6.01s`), authorization rejections (`307` unauth redirect, unauthorized learner, ID mismatch, object injection), zero unexpected DB writes, and zero secret/SDK leaks across 24 JS chunks, 5 HTML pages, cookies, and browser storage.
+5. **Documentation & PR Preparation:** Added `docs/sprint-16-staging-and-live-gemini-report.md`, synchronized `docs/sprint-16-ai-polish.md`, `README.md`, `Prompts.md`, and `package.json` description metadata, and prepared the PR targeting `main` (stop before merging; Production remains on Sprint 15 commit `f67388901ee11a31ced53a3811ea069bdd2c2e40`).
+
 

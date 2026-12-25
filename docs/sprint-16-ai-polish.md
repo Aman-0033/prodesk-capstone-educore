@@ -143,14 +143,18 @@ sequenceDiagram
 - **SDK:** Official `@google/genai` (v3.6.1).
 - **Client Initialization:** `const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })`.
 - **Target Model:** Configurable via `process.env.GEMINI_MODEL`, defaulting to `gemini-2.5-flash`.
+- **Structured Output Schema (`QUIZ_RESPONSE_JSON_SCHEMA`):** Passed via `config.responseJsonSchema` alongside `responseMimeType: "application/json"`, enforcing a top-level `{ "questions": [...] }` object with `additionalProperties: false`, exactly 5 items (`minItems`/`maxItems: 5`), 4 option strings (`minItems`/`maxItems: 4`), integer `correctAnswerIndex` (`0–3`), and required `question` and `explanation` strings.
 - **System Instruction:**
   ```text
   You are EduCore's educational quiz-generation assistant. Generate exactly five high-quality
   multiple-choice questions based exclusively on the supplied lesson content. Each question must
-  have exactly four distinct answer options and exactly one correct answer. Provide a brief
-  factual explanation. Do not introduce facts not supported by the supplied lesson material.
-  Return only valid JSON matching the required schema. Do not include Markdown, code fences,
-  introductory text, or additional properties.
+  have exactly four distinct non-empty answer options and exactly one correct answer. Provide a
+  brief factual explanation. Do not introduce facts not supported by the supplied lesson material.
+  Return only a single JSON object matching this exact structure:
+  {"questions":[{"question":"string","options":["string","string","string","string"],"correctAnswerIndex":0,"explanation":"string"}]}.
+  The "questions" array must contain exactly 5 items and "correctAnswerIndex" must be an integer
+  from 0 to 3. Do not return a top-level array, Markdown, code fences, introductory text, or
+  additional properties.
   ```
 
 ---
@@ -265,9 +269,10 @@ export const quizResponseSchema = z
 ## 8. Verification & Testing Summary
 
 ### 1. Unit Test Suite (`node --import ./tests/loader.mjs --test tests/unit/*.test.mjs`)
-- **Total Passing Tests:** 104 / 104 tests across 13 test suites (100% pass rate).
-- **Quiz Specific Suite (`tests/unit/quiz.test.mjs`):** 24 comprehensive tests covering:
+- **Total Passing Tests:** 105 / 105 tests across 13 test suites (100% pass rate).
+- **Quiz Specific Suite (`tests/unit/quiz.test.mjs`):** 25 comprehensive tests covering:
   - Strict Zod schemas (`quizQuestionSchema`, `quizResponseSchema`, `generateQuizInputSchema`) rejecting wrong counts, duplicate/case-insensitive options, empty fields, out-of-bounds/non-integer indices, and unexpected keys.
+  - Structured Gemini `responseJsonSchema` (`QUIZ_RESPONSE_JSON_SCHEMA`) and explicit object-shape instruction assertions.
   - Markdown code-fence stripping and malformed/incomplete JSON rejection.
   - 30s per-user cooldown reservation before Gemini requests (including failed and malformed provider responses) while avoiding cooldown consumption on unauthenticated, unauthorized, or insufficient-content calls.
   - `calculateQuizScore` math, missing API key handling, error message sanitization, and diagnostic redaction (`sanitizeDiagnosticMessage`).
@@ -317,10 +322,11 @@ GEMINI_MODEL=gemini-2.5-flash
 
 ## 10. Known Limitations, Release Checklist & Recommended Future Work
 
-### Production Release Checklist (Pending Approval)
-- [ ] **Commit & Merge to `main`:** `main` and the live Vercel production alias are still on Sprint 15 commit `f673889`; merge `sprint-16-ai-polish` into `main` so production reflects Sprint 16.
+### Production Release Checklist (Pending PR Review & Approval)
+- [ ] **Merge PR (`sprint-16-ai-polish` → `main`):** `main` and the live Vercel production deployment (`dpl_5uPZ2n2ARtPpdGwHEs8RZGRK4oSf`) are still on Sprint 15 commit `f67388901ee11a31ced53a3811ea069bdd2c2e40`; review and merge the Sprint 16 PR to release.
 - [ ] **Configure `GEMINI_API_KEY` on Vercel Production:** Currently `GEMINI_API_KEY` is configured only for `Preview (sprint-16-ai-polish)`. Add it to Vercel **Production** (server-side only, never `NEXT_PUBLIC_`).
-- [ ] **Live Smoke Test & QA Demo:** Verify live mobile responsiveness and AI practice quiz generation against the configured production key.
+- [x] **Isolated Staging Provisioning & Live Gemini Verification:** Completed against `EduCore-Staging` (`vqfppfcnwuwbrtrnqmkr`) and Vercel Preview (`ac5cba32ccd5af724ad1cae96a331b38a29d8a28`); see [`docs/sprint-16-staging-and-live-gemini-report.md`](sprint-16-staging-and-live-gemini-report.md).
+- [ ] **Post-Merge Production Smoke Test:** Confirm Sprint 16 routes, mobile responsiveness, and live AI quiz generation on Production after merge and Production key setup.
 
 ### Known Limitations & Recommended Future Work
 1. **In-Memory Rate Limiter:** The current 30-second cooldown is tracked in-memory per Node.js serverless instance. In multi-region or horizontally scaled serverless environments, users may hit distinct instances. *Recommended Future Work:* Back cooldown tracking with Upstash Redis or Supabase Edge Config.
@@ -337,3 +343,14 @@ Subsequent audit and visual screenshot inspection (320px, 393px iPhone 14 Pro, 7
 - **Analytics KPI & Tooltip Fixes (`instructor-analytics-dashboard.tsx`):** Fixed literal `{analytics.overallCompletionRate}%` interpolation in tooltip `title`, balanced the KPI grid (`grid-cols-2 sm:grid-cols-4`), and switched mobile date filters to a balanced 2×2 grid.
 - **Header & Mobile Drawer Accessibility (`main-header.tsx`, `instructor-header.tsx`, `learning-workspace.tsx`, `modal.tsx`):** Added Escape focus return, auto-close on pathname change without effect state updates, `aria-label` / `aria-labelledby` / `aria-expanded` / `aria-controls`, removed redundant mobile sub-nav bar in `InstructorHeader`, shifted instructor desktop nav breakpoint to `lg:` and email badge to `xl:` so 1024px never wraps or clips `Sign out`, and added sign-out error toasts.
 - **Mobile Padding, Wrapping & UX Copy (`auth/layout.tsx`, `studio-overview.tsx`, `course-catalog-view.tsx`, `course-detail-view.tsx`, `learner-dashboard.tsx`, `learner-progress-analytics.tsx`, `cover-uploader.tsx`, `course-card.tsx`, `course-form.tsx`, `course-delete-dialog.tsx`, `lesson-delete-dialog.tsx`, `lesson-modal.tsx`, `use-lessons.ts`, `use-enrollments.ts`):** Added `px-4` mobile padding on auth pages, updated stale Sprint 14/15 labels, added `flex-wrap` on narrow action bars, singular/plural course count text, layout-preserving quiz skeleton loaders, `"Unanswered"` quiz badge distinction, and toast notifications for lesson reordering, cover validation errors, and unenrollment.
+
+---
+
+## 12. Hosted Staging Provisioning & Live Gemini Verification
+
+Full evidence and fixture identifiers are recorded in [`docs/sprint-16-staging-and-live-gemini-report.md`](sprint-16-staging-and-live-gemini-report.md).
+
+- **Isolated Staging Environment (`vqfppfcnwuwbrtrnqmkr`):** Provisioned `EduCore-Staging` on the Supabase Free plan (`ap-northeast-2`, PostgreSQL `17.12.0.012`, \$0/mo, 0 paid addons). Applied both approved Sprint 15 migrations verbatim and executed all 90 assertions from `supabase/tests/database/01_schema_and_rls.test.sql` inside a rolled-back transaction (**90/90 passed**, zero residue).
+- **Vercel Preview Override & Isolation:** Scoped `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`Config`) to `Preview (sprint-16-ai-polish)`, preserving shared `Production, Preview` entries and keeping `GEMINI_API_KEY` Preview-only. Production (`rbifxlnndafdwlpygefv` / `f67388901ee11a31ced53a3811ea069bdd2c2e40`) remained completely untouched.
+- **Defect Caught & Fixed Live (`ac5cba32ccd5af724ad1cae96a331b38a29d8a28`):** On the first Preview redeploy (`dpl_DRjHrQaXWqn4cUXNFcwWEVWZR3sA`), real `gemini-2.5-flash` hit a transient `503 UNAVAILABLE` (cleanly sanitized and cooldown-throttled), then returned a bare JSON array (`expected object, received array`). Added `QUIZ_RESPONSE_JSON_SCHEMA` (`responseJsonSchema`) and explicit `{ "questions": [...] }` instructions in `src/services/quiz.service.ts` plus unit coverage in `tests/unit/quiz.test.mjs`.
+- **Live Verification Results (`dpl_3ycE4JT638EUc3PvLgEpBEGvzSYz`, `READY`):** Real `gemini-2.5-flash` generated 5 schema-valid questions (4 unique options each, valid `0–3` indices, 5 non-empty explanations), passed scoring (`3/5 = 60%`, `5/5 = 100%`) and retry reset, enforced 30s cooldown (`"Please wait 22 seconds..."`, zero second provider call) and post-expiry recovery, blocked unauthenticated (`307` redirect to `/login`), unauthorized learner, ID-mismatch, and object-injection requests, produced zero DB writes (`enrollments: 0`, `lesson_progress: 0`), and leaked zero secrets across 24 JS chunks, 5 HTML pages, cookies, and browser storage.

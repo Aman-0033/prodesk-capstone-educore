@@ -2,7 +2,7 @@
   "name": "educore",
   "version": "0.1.0",
   "private": true,
-  "description": "EduCore — Enterprise Learning Management System Capstone (Sprint 14 Walking Skeleton)",
+  "description": "EduCore — Enterprise Learning Management System (Next.js 16, Supabase, Analytics, and Server-Side Gemini AI Practice Quizzes)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
