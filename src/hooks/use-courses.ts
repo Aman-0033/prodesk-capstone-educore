@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { queryKeys, type CourseCatalogFilters } from "../lib/query-keys";
 import {
   createCourse,
@@ -61,12 +62,16 @@ export function useCreateCourse() {
   return useMutation<Course, Error, CreateCourseInput>({
     mutationFn: (input) => createCourse(input),
     onSuccess: (newCourse) => {
+      toast.success("Course created successfully");
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.instructor(newCourse.instructor_id),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.analytics.instructor(newCourse.instructor_id),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to create course: ${err.message}`);
     },
   });
 }
@@ -81,6 +86,7 @@ export function useUpdateCourse() {
   return useMutation<Course, Error, { courseId: string; input: UpdateCourseInput }>({
     mutationFn: ({ courseId, input }) => updateCourse(courseId, input),
     onSuccess: (updated) => {
+      toast.success("Course updated successfully");
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(updated.slug),
       });
@@ -99,6 +105,9 @@ export function useUpdateCourse() {
         queryKey: queryKeys.courses.catalog(),
       });
     },
+    onError: (err) => {
+      toast.error(`Failed to update course: ${err.message}`);
+    },
   });
 }
 
@@ -111,6 +120,7 @@ export function useDeleteCourse() {
   return useMutation<void, Error, { courseId: string; instructorId: string }>({
     mutationFn: ({ courseId }) => deleteCourse(courseId),
     onSuccess: (_, { courseId, instructorId }) => {
+      toast.success("Course deleted successfully");
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.instructor(instructorId),
       });
@@ -123,6 +133,9 @@ export function useDeleteCourse() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(courseId),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to delete course: ${err.message}`);
     },
   });
 }

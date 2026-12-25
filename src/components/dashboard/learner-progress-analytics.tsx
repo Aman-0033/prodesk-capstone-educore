@@ -169,7 +169,7 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
       {/* Visualizations Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Course-by-Course Progress Comparison (Horizontal Bar Chart) */}
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="space-y-0.5">
             <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
               <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -187,9 +187,9 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
                   layout="vertical"
                   data={analytics.courseProgressList.map((c) => ({
                     ...c,
-                    shortTitle: c.title.length > 20 ? `${c.title.substring(0, 20)}...` : c.title,
+                    shortTitle: c.title.length > 14 ? `${c.title.substring(0, 14)}...` : c.title,
                   }))}
-                  margin={{ top: 10, right: 30, left: 10, bottom: 5 }}
+                  margin={{ top: 10, right: 15, left: 0, bottom: 5 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} horizontal={false} />
                   <XAxis
@@ -198,15 +198,15 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
                     unit="%"
                     tickLine={false}
                     stroke="#888888"
-                    fontSize={11}
+                    fontSize={10}
                   />
                   <YAxis
                     type="category"
                     dataKey="shortTitle"
                     tickLine={false}
                     stroke="#888888"
-                    fontSize={11}
-                    width={110}
+                    fontSize={10}
+                    width={80}
                   />
                   <Tooltip
                     content={({ active, payload }) => {
@@ -236,14 +236,14 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
-              No enrolled courses to display in comparison chart.
+            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
+              Your learning progress will appear here as you complete lessons.
             </div>
           )}
         </div>
 
         {/* Progress Over Time Chart (Completions Velocity) */}
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="space-y-0.5">
             <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -314,15 +314,15 @@ export function LearnerProgressAnalytics({ serverUser }: LearnerProgressAnalytic
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl">
-              Complete your first lesson to view historical completion velocity.
+            <div className="h-48 flex items-center justify-center text-center text-xs text-gray-500 border border-dashed rounded-xl p-4">
+              Your learning progress will appear here as you complete lessons.
             </div>
           )}
         </div>
       </div>
 
       {/* Recent Learning Activity Feed */}
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="space-y-0.5">
             <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">

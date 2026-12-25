@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { queryKeys } from "../lib/query-keys";
 import {
   cancelEnrollment,
@@ -48,6 +49,7 @@ export function useEnrollCourse() {
   return useMutation<Enrollment, Error, string>({
     mutationFn: (courseId) => enrollInCourse(courseId),
     onSuccess: (newEnrollment) => {
+      toast.success("Successfully enrolled in course!");
       queryClient.invalidateQueries({
         queryKey: queryKeys.enrollments.learner(newEnrollment.learner_id),
       });
@@ -69,6 +71,9 @@ export function useEnrollCourse() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.analytics.all,
       });
+    },
+    onError: (err) => {
+      toast.error(`Enrollment failed: ${err.message}`);
     },
   });
 }
@@ -121,6 +126,7 @@ export function useCancelEnrollment() {
   >({
     mutationFn: ({ enrollmentId }) => cancelEnrollment(enrollmentId),
     onSuccess: (_, { learnerId, courseId }) => {
+      toast.info("Unenrolled from course.");
       queryClient.invalidateQueries({
         queryKey: queryKeys.enrollments.learner(learnerId),
       });
@@ -133,6 +139,9 @@ export function useCancelEnrollment() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.analytics.all,
       });
+    },
+    onError: (err) => {
+      toast.error(`Enrollment failed: ${err.message}`);
     },
   });
 }

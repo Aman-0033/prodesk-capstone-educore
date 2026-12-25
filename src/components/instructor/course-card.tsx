@@ -116,7 +116,7 @@ export function CourseCard({ course, onDeleteClick }: CourseCardProps) {
         </div>
 
         {/* Actions bar */}
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <Button
             asChild
             variant="outline"

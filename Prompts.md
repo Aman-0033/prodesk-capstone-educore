@@ -326,4 +326,122 @@ Core Requirements:
    - Playwright E2E: 5/5 route protection and form verification tests passing.
    - Next.js Production Build: Successfully compiled and generated production bundles.
 
+---
+
+## Prompt 13 — Sprint 16 Phase 5: AI Injection & UX Polish (Track A — Frontend Specialist)
+
+**Purpose:** Deliver mobile responsiveness (P0), server-secure EduCore AI Practice Quiz Generator via `@google/genai` (P1), and UX polish with `sonner` toasts, skeletons, and branded empty states (P2).
+
+```text
+Act as a Principal Frontend Engineer specializing in Next.js, React, TypeScript, responsive design, and secure AI integrations.
+Project: EduCore Enterprise LMS.
+Current production release commit: f673889.
+Work branch: sprint-16-ai-polish.
+Strict code freeze in effect:
+- No new macro-features or product modules.
+- No new database tables, migrations, or production RLS changes.
+- No client-side Gemini API keys (NEXT_PUBLIC_GEMINI_API_KEY is strictly forbidden).
+- No automated commits, pushes, or deployments without explicit user approval.
+
+Core Deliverables:
+1. Phase 1 — Mobile Responsiveness (P0):
+   - Comprehensive audit across 320px, 360px, 393px, 430px, 768px, 1024px, 1440px.
+   - Accessible mobile hamburger navigation in MainHeader and InstructorHeader (aria-expanded, aria-controls, Escape key, role-aware, body scroll clip).
+   - Responsive curriculum drawer in LearningWorkspace with backdrop overlay.
+   - Modal dialog max-height clamp and overflow-y scroll for mobile viewports.
+   - Overflow-x isolation on data tables, KPI grids, and charts.
+2. Phase 2 — AI Injection (P1):
+   - EduCore AI Practice Quiz Generator in Learning Workspace.
+   - Official Google Gen AI SDK (@google/genai) executing exclusively on the server.
+   - Next.js Server Action with Zod input validation, authenticated session checks, enrollment/ownership authorization.
+   - Content resolution from database only; text bounded to 4000 characters; system instruction enforcing strict factual adherence.
+   - 30-second in-memory cooldown per user.
+   - Structured JSON generation (exactly 5 multiple choice questions, 4 options, correctAnswerIndex 0..3, explanation) validated via Zod before client return.
+   - Ephemeral client-only memory state (no database tables or progress mutations).
+3. Phase 3 — UX Polish (P2):
+   - Sonner toasts across all mutation flows (course/lesson CRUD, cover uploader, enrollments, progress, quiz).
+   - Tailwind pulse loading skeletons for async states.
+   - Branded empty states across course catalog, dashboards, and analytics.
+4. Testing & Verification:
+   - Comprehensive unit tests (13 tests in quiz.test.mjs covering schemas, parsing, cooldown, scoring, security bounds).
+   - Playwright E2E tests covering hamburger menu, viewports, empty states, and practice quiz flow.
+   - Full suite passing: tsc --noEmit, eslint, node --test, next build, playwright test.
+```
+
+**Decisions recorded:**
+1. **Mobile Navigation & Viewport Hardening:**
+   - Upgraded `MainHeader` and `InstructorHeader` with mobile hamburger toggles, keyboard accessibility (Escape key dismiss), proper ARIA semantics (`aria-expanded`, `aria-controls`), and backdrop dismiss.
+   - In `LearningWorkspace`, replaced fixed desktop sidebar with a responsive mobile drawer (overlay backdrop, close button, active lesson auto-dismiss) while preserving the persistent desktop view at `lg:` breakpoints.
+   - Updated `src/components/ui/modal.tsx` with dynamic viewport bounding (`max-h-[calc(100dvh-2rem)] flex flex-col`) and scrollable content containers (`overflow-y-auto`) to guarantee zero overflow on 320px/360px devices.
+   - Hardened `globals.css` with `overflow-x: clip` to eradicate inadvertent horizontal page scrolling.
+2. **AI Practice Quiz Architecture:**
+   - Created server-side AI service `src/services/quiz.service.ts` leveraging the official `@google/genai` SDK with `GEMINI_API_KEY`. API key is never exposed to browser bundles or client components.
+   - Created `src/app/(protected)/learn/actions.ts` Server Action verifying authenticated user identity via Supabase server client before resolving course ownership or active enrollment.
+   - Lesson educational context is queried directly from Supabase textual fields (`course.title`, `lesson.section_title`, `lesson.title`, `lesson.description`), rejecting non-textual or private storage paths.
+   - Implemented strict text bounding (rejecting <30 chars, capping at 4,000 characters) to prevent token exhaustion.
+   - Implemented a 30-second in-memory server cooldown per user to prevent rapid repeated generation.
+   - Enforced structured JSON output with `responseMimeType: "application/json"` and validated responses through `quizResponseSchema` (Zod) verifying exactly 5 questions and 4 options per question.
+   - Kept quiz answers and score calculations in ephemeral React state (`src/components/learning/ai-practice-quiz.tsx`), preserving database freeze constraints.
+3. **Toast Notifications & Feedback:**
+   - Integrated `sonner` via `Toaster` provider in `QueryProvider`.
+   - Replaced all mutation callbacks in `use-courses.ts`, `use-lessons.ts`, `use-enrollments.ts`, `learning-workspace.tsx`, and `cover-uploader.tsx` with branded rich toasts.
+4. **Test Suite & Verification:**
+   - Unit tests (`tests/unit/quiz.test.mjs`): 24/24 passing (104/104 total project unit tests passing).
+   - Playwright E2E tests: 47/47 passing across all 5 suites (hamburger interactions, 320px–1440px viewports, empty states, analytics, CRUD, and practice quiz flow).
+   - Typecheck (`tsc --noEmit`): 0 errors. Lint (`eslint`): 0 errors, 0 warnings. Turbopack Build: successful.
+
+---
+
+## Prompt 14 — Sprint 16 Final QA, Visual Inspection & Bug-Fix Audit
+
+**Purpose:** Audit Sprint 16 against every Track A requirement, catch subtle runtime/visual/accessibility bugs across real mobile and laptop screenshots, and prepare the branch for release.
+
+```text
+Audit the entire EduCore Sprint 16 implementation on branch sprint-16-ai-polish
+against Track A requirements under the strict code freeze:
+1. Verify mobile responsiveness across 320px, 393px (iPhone 14 Pro), 768px, 1024px, and 1440px
+   with Playwright overflow checks and screenshot inspection.
+2. Verify server-side AI quiz security, strict Zod validation, cooldown reservation,
+   error sanitization, and client/server boundaries.
+3. Check toast coverage, loading states/skeletons, and branded empty states.
+4. Fix any confirmed runtime, contrast, wrapping, or accessibility defects without
+   introducing new routes, macro-features, or database changes.
+5. Verify typecheck, lint, unit tests, production build, and Playwright E2E,
+   and report exact git/Vercel release prerequisites.
+```
+
+**Decisions & Fixes Recorded:**
+1. **Runtime Fix (`learning-workspace.tsx`):** Fixed infinite bookmark `PATCH` loop caused by unstable `updateBookmarkMutation` object in `useEffect` dependencies by using stable `mutate` guarded by a per-`(enrollmentId, lessonId)` ref.
+2. **Dark-Surface Contrast Fix (`learning-workspace.tsx`, `ai-practice-quiz.tsx`):** Fixed invisible dark-text-on-dark-background `outline` buttons (e.g., `"Mark as Incomplete"`) under light OS color schemes.
+3. **Visual & Layout Polish (`instructor-analytics-dashboard.tsx`, `instructor-header.tsx`, `auth/layout.tsx`, `course-catalog-view.tsx`, dialogs/forms):** Fixed literal JSX string in analytics tooltip `title`, improved KPI grid (`grid-cols-2 sm:grid-cols-4`), balanced mobile date-filter pills (2×2), shifted instructor desktop nav to `lg:` and email badge to `xl:` with `whitespace-nowrap shrink-0` to eliminate 1024px wrapping/clipping, removed duplicate mobile sub-nav strip, added `px-4` mobile padding on auth pages, replaced stale Sprint 14/15 copy, added layout-preserving quiz skeleton loaders and `"Unanswered"` badge state, and ensured action bars wrap cleanly at 320px.
+4. **Accessibility & Toast Coverage (`main-header.tsx`, `instructor-header.tsx`, `learning-workspace.tsx`, `modal.tsx`, `use-lessons.ts`, `use-enrollments.ts`, `cover-uploader.tsx`):** Added Escape focus restoration, pathname-based drawer auto-close, `aria-labelledby`/`aria-expanded`/`aria-controls`/`role="dialog"`, and toast feedback for lesson reorder, unenrollment, cover validation errors, and sign-out failures.
+5. **Release Blockers Flagged:** Confirmed `main` and Vercel production are still on Sprint 15 (`f673889`), and `GEMINI_API_KEY` is currently configured only in Vercel `Preview (sprint-16-ai-polish)` — merging to `main` and adding `GEMINI_API_KEY` to Vercel Production remain approval-gated release steps.
+
+---
+
+## Prompt 15 — Sprint 16 Staging Provisioning, Live Gemini Verification & PR Preparation
+
+**Purpose:** Provision an isolated free-tier Supabase staging project, connect Vercel Preview (`sprint-16-ai-polish`) to staging without touching Production, run live Gemini (`gemini-2.5-flash`) end-to-end verification, fix any verified live blocker minimally, synchronize documentation, and open the Sprint 16 Pull Request targeting `main`.
+
+```text
+Provision hosted EduCore-Staging Supabase project (free tier only, $0/mo, no paid addons)
+in ap-northeast-2 under org tfbrcvkobmyegzzdqnez. Apply the two approved Sprint 15
+migrations verbatim, verify RLS/triggers/buckets/grants and execute the 90-assertion
+pgTAP suite safely against staging. Configure branch-specific Vercel Preview overrides
+for sprint-16-ai-polish while keeping Production (rbifxlnndafdwlpygefv / main f673889)
+completely untouched. Run live Gemini 2.5 Flash quiz generation, scoring, retry, cooldown,
+recovery, authorization, and client credential security verification via Playwright.
+Document results in docs/sprint-16-staging-and-live-gemini-report.md, synchronize
+docs/sprint-16-ai-polish.md, README.md, Prompts.md, and package.json metadata,
+re-run the full local verification suite, and open the PR from sprint-16-ai-polish
+into main without merging.
+```
+
+**Decisions & Outcomes Recorded:**
+1. **Isolated Staging (`vqfppfcnwuwbrtrnqmkr`):** Provisioned `EduCore-Staging` on the Supabase Free plan (2/2 active projects, 0 paid addons, PostgreSQL `17.12.0.012`), applied `20261123145000_create_educore_schema.sql` and `20261123150000_backfill_existing_auth_profiles.sql` via the IPv4 session pooler (`aws-1-ap-northeast-2.pooler.supabase.com:5432`), verified all 5 RLS-enabled tables, 21 policies, 9 `_internal` helpers, 12 triggers, 2 storage buckets (`lesson-media` private), and 8 storage policies, and ran all 90 assertions from `01_schema_and_rls.test.sql` inside a rolled-back transaction (**90/90 passed**, zero residue).
+2. **Vercel Preview Overrides & QA Fixtures:** Added `Config` overrides for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` scoped strictly to `Preview (sprint-16-ai-polish)`. Stored staging DB and QA instructor credentials exclusively in Windows Credential Manager. Created staging instructor `a54684d1-69e5-436b-acae-1694656e5390`, draft course `3eca7cdc-014e-4c7c-829d-f9b5830dae38`, and lesson `fc49859b-9836-49df-8e58-a1bbaad39205` via the actual UI; deleted the temporary unauthorized learner account after Test D.
+3. **Minimal Live Blocker Fix (`ac5cba32ccd5af724ad1cae96a331b38a29d8a28`):** Live testing on `dpl_DRjHrQaXWqn4cUXNFcwWEVWZR3sA` caught a transient Google `503 UNAVAILABLE` (sanitized & cooldown-throttled) followed by `Invalid input: expected object, received array` because `generateContent` lacked `responseJsonSchema`. Added `QUIZ_RESPONSE_JSON_SCHEMA` and explicit `{ "questions": [...] }` instructions to `src/services/quiz.service.ts` plus unit coverage in `tests/unit/quiz.test.mjs`.
+4. **Live Gemini Verification (`dpl_3ycE4JT638EUc3PvLgEpBEGvzSYz`, `READY`):** Verified real `gemini-2.5-flash` 5-question generation passing `quizResponseSchema` (`5.52s`), `3/5 (60%)` and `5/5 (100%)` scoring, retry reset, 30s cooldown rejection (`"Please wait 22 seconds..."`) and recovery (`6.01s`), authorization rejections (`307` unauth redirect, unauthorized learner, ID mismatch, object injection), zero unexpected DB writes, and zero secret/SDK leaks across 24 JS chunks, 5 HTML pages, cookies, and browser storage.
+5. **Documentation & PR Preparation:** Added `docs/sprint-16-staging-and-live-gemini-report.md`, synchronized `docs/sprint-16-ai-polish.md`, `README.md`, `Prompts.md`, and `package.json` description metadata, and prepared the PR targeting `main` (stop before merging; Production remains on Sprint 15 commit `f67388901ee11a31ced53a3811ea069bdd2c2e40`).
+
 

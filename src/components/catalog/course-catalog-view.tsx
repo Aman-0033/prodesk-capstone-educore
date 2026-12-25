@@ -117,13 +117,13 @@ export function CourseCatalogView() {
   return (
     <div className="space-y-8">
       {/* Catalog Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-8 md:p-12 shadow-md">
+      <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-8 md:p-12 shadow-md">
         <div className="relative z-10 max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" />
             <span>EduCore Public Course Catalog</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white">
+          <h1 className="text-2xl sm:text-3xl md:text-5xl font-black tracking-tight text-white">
             Learn with Direction. Advance Your Career.
           </h1>
           <p className="text-base md:text-lg text-blue-100/90 leading-relaxed max-w-2xl">
@@ -199,7 +199,9 @@ export function CourseCatalogView() {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-500">
           <div className="flex items-center gap-2">
             <span className="font-medium text-gray-700 dark:text-gray-300">
-              {isLoading ? "Searching catalog..." : `${sortedCourses.length} published courses found`}
+              {isLoading
+                ? "Searching catalog..."
+                : `${sortedCourses.length} published ${sortedCourses.length === 1 ? "course" : "courses"} found`}
             </span>
             {isFetching && !isLoading && (
               <span className="text-blue-600 dark:text-blue-400 animate-pulse font-medium">
@@ -263,7 +265,7 @@ export function CourseCatalogView() {
 
       {/* Empty State */}
       {!isLoading && !error && sortedCourses.length === 0 && (
-        <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900/50 p-12 text-center space-y-4">
+        <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900/50 p-8 sm:p-12 text-center space-y-4">
           <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 mx-auto flex items-center justify-center">
             <BookOpen className="w-6 h-6" />
           </div>
@@ -273,7 +275,7 @@ export function CourseCatalogView() {
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {hasActiveFilters
-                ? "No published courses match your current search and filter criteria. Try clearing filters."
+                ? "No courses match your search. Try adjusting your filters."
                 : "There are currently no published courses available in the catalog. Check back soon!"}
             </p>
           </div>
@@ -339,8 +341,8 @@ function CourseCatalogCard({ course, formatDuration }: CourseCatalogCardProps) {
               course.level === "advanced"
                 ? "danger"
                 : course.level === "intermediate"
-                ? "warning"
-                : "default"
+                  ? "warning"
+                  : "default"
             }
             className="capitalize text-xs font-medium shadow-xs"
           >

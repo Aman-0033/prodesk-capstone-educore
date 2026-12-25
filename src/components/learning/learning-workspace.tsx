@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useCourseDetail } from "@/hooks/use-courses";
 import { useLessonDetail } from "@/hooks/use-lessons";
 import { useEnrollmentDetail, useUpdateEnrollmentLastViewed } from "@/hooks/use-enrollments";
@@ -14,7 +15,7 @@ import {
 import { useAuthStore, type SafeUser } from "@/stores/auth-store";
 import { queryKeys } from "@/lib/query-keys";
 import { getLessonMediaSignedUrl } from "@/services/storage.service";
-import type { Lesson } from "@/types/database";
+import { AiPracticeQuiz } from "./ai-practice-quiz";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -34,6 +35,7 @@ import {
   ExternalLink,
   BookOpen,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 
 interface LearningWorkspaceProps {
@@ -50,7 +52,31 @@ export function LearningWorkspace({
   const zustandUser = useAuthStore((state) => state.user);
   const activeUser = zustandUser || serverUser;
 
-  const [isSidebarOpen, setIsSidebarOpen] = React.useState(true);
+  // Mobile curriculum drawer toggle state (desktop sidebar is always visible via Tailwind lg:flex)
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = React.useState(false);
+  const curriculumToggleRef = React.useRef<HTMLButtonElement>(null);
+
+  // Lock body scroll and support Escape key dismissal on mobile curriculum drawer
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileDrawerOpen(false);
+        curriculumToggleRef.current?.focus();
+      }
+    };
+
+    if (isMobileDrawerOpen) {
+      document.body.style.overflow = "hidden";
+      window.addEventListener("keydown", handleKeyDown);
+    } else {
+      document.body.style.overflow = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileDrawerOpen]);
 
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const lastSavedPositionRef = React.useRef<number>(0);
@@ -125,7 +151,7 @@ export function LearningWorkspace({
 
   // Group lessons by section_title
   const sections = React.useMemo(() => {
-    const grouped: Record<string, Lesson[]> = {};
+    const grouped: Record<string, typeof lessons> = {};
     for (const l of lessons) {
       const section = l.section_title || "Overview";
       if (!grouped[section]) grouped[section] = [];
@@ -137,21 +163,25 @@ export function LearningWorkspace({
     }));
   }, [lessons]);
 
-  // Update enrollment last_viewed_lesson_id bookmark when opening lesson
+  // Update enrollment last_viewed_lesson_id bookmark once per (enrollmentId, lessonId) visit
   const enrollmentId = enrollment?.id;
   const lastViewed = enrollment?.last_viewed_lesson_id;
   const learnerId = activeUser?.id;
+  const updateBookmark = updateBookmarkMutation.mutate;
+  const lastBookmarkedRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (enrollmentId && lessonId && lastViewed !== lessonId && learnerId) {
-      updateBookmarkMutation.mutate({
-        enrollmentId,
+    const key = enrollmentId && lessonId ? `${enrollmentId}:${lessonId}` : null;
+    if (key && lastViewed !== lessonId && learnerId && lastBookmarkedRef.current !== key) {
+      lastBookmarkedRef.current = key;
+      updateBookmark({
+        enrollmentId: enrollmentId!,
         lessonId,
         learnerId,
         courseId,
       });
     }
-  }, [enrollmentId, lessonId, lastViewed, learnerId, courseId, updateBookmarkMutation]);
+  }, [enrollmentId, lessonId, lastViewed, learnerId, courseId, updateBookmark]);
 
   // Resolve private lesson media signed URL via TanStack Query
   const lessonMediaPath = lesson?.media_path;
@@ -179,7 +209,7 @@ export function LearningWorkspace({
 
   const mediaError = mediaQueryError instanceof Error ? mediaQueryError.message : null;
 
-  // Handle video playback error (e.g., token expiration during prolonged playback)
+  // Handle video playback error
   const handleVideoError = () => {
     if (lessonMediaPath && isAuthorized) {
       refetchMediaSignedUrl();
@@ -199,7 +229,7 @@ export function LearningWorkspace({
 
   // Throttled position saving (every 15 seconds, and on pause)
   const savePlaybackPosition = (currentSeconds: number, force = false) => {
-    if (!isEnrolled) return; // Only save progress for enrolled learners
+    if (!isEnrolled) return;
     const rounded = Math.floor(currentSeconds);
 
     if (force || Math.abs(rounded - lastSavedPositionRef.current) >= 15) {
@@ -233,20 +263,35 @@ export function LearningWorkspace({
           completed: true,
           courseId,
         });
+        toast.success("Lesson completed!");
       }
     }
   };
 
-  // Toggle completion status
+  // Toggle completion status with toast feedback
   const handleToggleCompletion = () => {
     if (!isEnrolled) return;
     const nextCompleted = !isCurrentLessonCompleted;
 
-    upsertProgressMutation.mutate({
-      lessonId,
-      completed: nextCompleted,
-      courseId,
-    });
+    upsertProgressMutation.mutate(
+      {
+        lessonId,
+        completed: nextCompleted,
+        courseId,
+      },
+      {
+        onSuccess: () => {
+          if (nextCompleted) {
+            toast.success("Lesson marked as complete!");
+          } else {
+            toast.info("Lesson marked as incomplete.");
+          }
+        },
+        onError: (err) => {
+          toast.error(`Failed to update progress: ${err.message}`);
+        },
+      }
+    );
   };
 
   const formatSeconds = (totalSeconds: number) => {
@@ -329,16 +374,16 @@ export function LearningWorkspace({
     <div className="min-h-screen flex flex-col bg-gray-950 text-gray-100" data-testid="learning-workspace">
       {/* Top Workspace Header */}
       <header className="h-14 border-b border-gray-800 bg-gray-900/90 backdrop-blur-xs px-4 flex items-center justify-between gap-4 sticky top-0 z-30">
-        <div className="flex items-center gap-3 truncate">
+        <div className="flex items-center gap-3 truncate min-w-0">
           <Link
             href="/dashboard"
-            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors"
+            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Dashboard</span>
           </Link>
 
-          <span className="text-gray-600">|</span>
+          <span className="text-gray-600 shrink-0">|</span>
 
           <span className="font-semibold text-sm text-white truncate max-w-xs md:max-w-md">
             {course.title}
@@ -346,7 +391,7 @@ export function LearningWorkspace({
         </div>
 
         {/* Progress & Sidebar Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <div className="hidden sm:flex items-center gap-2 text-xs text-gray-300">
             <div className="w-24 bg-gray-800 h-2 rounded-full overflow-hidden">
               <div
@@ -358,21 +403,27 @@ export function LearningWorkspace({
           </div>
 
           <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
-            title={isSidebarOpen ? "Collapse curriculum" : "Expand curriculum"}
+            ref={curriculumToggleRef}
+            type="button"
+            onClick={() => setIsMobileDrawerOpen(!isMobileDrawerOpen)}
+            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+            title="Toggle curriculum menu"
+            aria-label={isMobileDrawerOpen ? "Close curriculum navigation menu" : "Open curriculum navigation menu"}
+            aria-expanded={isMobileDrawerOpen}
+            aria-controls="curriculum-mobile-sidebar"
+            data-testid="curriculum-toggle-button"
           >
-            {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {isMobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </header>
 
       {/* Main Workspace Body */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative">
         {/* Left / Center: Main Player & Lesson Content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto w-full">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto w-full min-w-0">
           {/* Media Player Area */}
-          <div className="rounded-2xl bg-black border border-gray-800 overflow-hidden shadow-2xl relative">
+          <div className="rounded-2xl bg-black border border-gray-800 overflow-hidden shadow-2xl relative w-full">
             {lesson.media_path ? (
               isLoadingMedia ? (
                 <div className="aspect-video flex flex-col items-center justify-center gap-3 bg-gray-900 text-gray-400">
@@ -388,14 +439,14 @@ export function LearningWorkspace({
                     size="sm"
                     variant="outline"
                     onClick={() => refetchMediaSignedUrl()}
-                    className="flex items-center gap-1.5 text-xs"
+                    className="flex items-center gap-1.5 text-xs border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Renew Media Stream</span>
                   </Button>
                 </div>
               ) : isVideo && mediaSignedUrl ? (
-                <div className="aspect-video bg-black flex items-center justify-center">
+                <div className="aspect-video bg-black flex items-center justify-center w-full">
                   <video
                     ref={videoRef}
                     src={mediaSignedUrl}
@@ -426,7 +477,11 @@ export function LearningWorkspace({
                     rel="noopener noreferrer"
                     className="inline-block"
                   >
-                    <Button variant="outline" size="sm" className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex items-center gap-2 border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
+                    >
                       <ExternalLink className="w-4 h-4" />
                       <span>Open Document in New Tab</span>
                     </Button>
@@ -438,7 +493,11 @@ export function LearningWorkspace({
                   <span className="text-sm font-medium">Media format not supported directly</span>
                   {mediaSignedUrl && (
                     <a href={mediaSignedUrl} target="_blank" rel="noopener noreferrer">
-                      <Button size="sm" variant="outline">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-gray-700 text-gray-100 hover:bg-gray-800 hover:text-white"
+                      >
                         Download Resource
                       </Button>
                     </a>
@@ -462,10 +521,10 @@ export function LearningWorkspace({
           </div>
 
           {/* Lesson Header & Completion Controls */}
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">
                     {lesson.section_title}
                   </span>
@@ -477,30 +536,47 @@ export function LearningWorkspace({
                     </Badge>
                   )}
                 </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight break-words">
                   {lesson.title}
                 </h1>
               </div>
 
-              {/* Completion Toggle Button */}
-              {isEnrolled && (
-                <Button
-                  variant={isCurrentLessonCompleted ? "outline" : "primary"}
-                  onClick={handleToggleCompletion}
-                  isLoading={upsertProgressMutation.isPending}
-                  className="flex items-center gap-2 shrink-0 self-start sm:self-auto"
-                  data-testid="toggle-lesson-complete-button"
-                >
-                  <CheckCircle2
-                    className={`w-4 h-4 ${
-                      isCurrentLessonCompleted ? "text-emerald-400" : "text-white"
+              {/* Action Buttons: Practice Quiz & Mark Complete */}
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                <a href="#ai-practice-quiz">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-1.5 border-blue-500/30 text-blue-300 hover:bg-blue-950/40"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                    <span>Practice Quiz</span>
+                  </Button>
+                </a>
+
+                {isEnrolled && (
+                  <Button
+                    variant={isCurrentLessonCompleted ? "outline" : "primary"}
+                    size="sm"
+                    onClick={handleToggleCompletion}
+                    isLoading={upsertProgressMutation.isPending}
+                    className={`flex items-center gap-2 ${
+                      isCurrentLessonCompleted
+                        ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-950/60 hover:text-emerald-100"
+                        : ""
                     }`}
-                  />
-                  <span>
-                    {isCurrentLessonCompleted ? "Mark as Incomplete" : "Mark as Complete"}
-                  </span>
-                </Button>
-              )}
+                    data-testid="toggle-lesson-complete-button"
+                  >
+                    <CheckCircle2
+                      className={`w-4 h-4 ${isCurrentLessonCompleted ? "text-emerald-400" : "text-white"
+                        }`}
+                    />
+                    <span>
+                      {isCurrentLessonCompleted ? "Mark as Incomplete" : "Mark as Complete"}
+                    </span>
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Lesson Notes / Description */}
@@ -511,13 +587,28 @@ export function LearningWorkspace({
             )}
           </div>
 
+          {/* ======================================================== */}
+          {/* EDUCORE AI PRACTICE QUIZ GENERATOR DISPLAY PANEL */}
+          {/* ======================================================== */}
+          <AiPracticeQuiz
+            key={lessonId}
+            courseId={courseId}
+            lessonId={lessonId}
+            lessonTitle={lesson.title}
+          />
+
           {/* Bottom Lesson Navigation: Previous & Next */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             {previousLesson ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/learn/${courseId}/${previousLesson.id}`} className="flex items-center gap-2">
-                  <ChevronLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Previous: {previousLesson.title}</span>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-gray-700 bg-gray-900/60 text-gray-100 hover:bg-gray-800 hover:text-white"
+              >
+                <Link href={`/learn/${courseId}/${previousLesson.id}`} className="flex items-center gap-2 max-w-full">
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline truncate max-w-[220px]">Previous: {previousLesson.title}</span>
                   <span className="sm:hidden">Previous</span>
                 </Link>
               </Button>
@@ -527,87 +618,164 @@ export function LearningWorkspace({
 
             {nextLesson ? (
               <Button asChild variant="primary" size="sm">
-                <Link href={`/learn/${courseId}/${nextLesson.id}`} className="flex items-center gap-2">
-                  <span className="hidden sm:inline">Next: {nextLesson.title}</span>
+                <Link href={`/learn/${courseId}/${nextLesson.id}`} className="flex items-center gap-2 max-w-full">
+                  <span className="hidden sm:inline truncate max-w-[220px]">Next: {nextLesson.title}</span>
                   <span className="sm:hidden">Next</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
             ) : (
               <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Final Lesson of Course</span>
               </div>
             )}
           </div>
         </main>
 
-        {/* Right / Sidebar: Course Curriculum Navigation */}
-        {isSidebarOpen && (
-          <aside
-            className="w-80 lg:w-96 border-l border-gray-800 bg-gray-900 flex flex-col shrink-0 overflow-hidden"
-            data-testid="curriculum-sidebar"
-          >
-            {/* Sidebar Title */}
-            <div className="p-4 border-b border-gray-800 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-sm text-white">Course Curriculum</h3>
-                <span className="text-xs text-gray-400">
-                  {completedCount} of {totalLessons} completed ({completionPercentage}%)
-                </span>
-              </div>
+        {/* Right / Sidebar: Desktop Curriculum Sidebar */}
+        <aside
+          className="hidden lg:flex w-80 lg:w-96 border-l border-gray-800 bg-gray-900 flex-col shrink-0 overflow-hidden"
+          data-testid="curriculum-sidebar"
+        >
+          <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0">
+            <div>
+              <h3 className="font-bold text-sm text-white">Course Curriculum</h3>
+              <span className="text-xs text-gray-400">
+                {completedCount} of {totalLessons} completed ({completionPercentage}%)
+              </span>
             </div>
+          </div>
 
-            {/* Sidebar Lesson List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-gray-800/60">
-              {sections.map((section, sIdx) => (
-                <div key={sIdx} className="py-2">
-                  <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-950/40">
-                    {section.title}
-                  </div>
+          <div className="flex-1 overflow-y-auto divide-y divide-gray-800/60">
+            {sections.map((section, sIdx) => (
+              <div key={sIdx} className="py-2">
+                <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-950/40">
+                  {section.title}
+                </div>
 
-                  <div>
-                    {section.lessons.map((item) => {
-                      const isActive = item.id === lessonId;
-                      const isItemCompleted = completedLessonIdMap.get(item.id);
+                <div>
+                  {section.lessons.map((item) => {
+                    const isActive = item.id === lessonId;
+                    const isItemCompleted = completedLessonIdMap.get(item.id);
 
-                      return (
-                        <Link
-                          key={item.id}
-                          href={`/learn/${courseId}/${item.id}`}
-                          className={`px-4 py-3 flex items-start gap-3 transition-colors ${
-                            isActive
+                    return (
+                      <Link
+                        key={item.id}
+                        href={`/learn/${courseId}/${item.id}`}
+                        className={`px-4 py-3 flex items-start gap-3 transition-colors ${isActive
+                          ? "bg-blue-600/20 text-blue-200 border-l-4 border-blue-500"
+                          : "hover:bg-gray-800/60 text-gray-300 hover:text-white"
+                          }`}
+                      >
+                        <div className="mt-0.5 shrink-0">
+                          {isItemCompleted ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          ) : isActive ? (
+                            <Play className="w-3.5 h-3.5 text-blue-400 fill-current" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5 text-gray-600" />
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <span className="text-xs font-medium block truncate">
+                            {item.title}
+                          </span>
+                          <span className="text-[11px] text-gray-500 font-mono">
+                            {formatSeconds(item.duration_seconds)}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        {/* Mobile Curriculum Drawer & Backdrop */}
+        {isMobileDrawerOpen && (
+          <>
+            <div
+              className="fixed inset-0 bg-black/60 z-40 lg:hidden animate-fade-in"
+              onClick={() => setIsMobileDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              id="curriculum-mobile-sidebar"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Course Curriculum"
+              className="fixed inset-y-0 right-0 z-50 w-80 max-w-[85vw] border-l border-gray-800 bg-gray-900 flex flex-col shadow-2xl lg:hidden overflow-hidden"
+              data-testid="curriculum-mobile-sidebar"
+            >
+              <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="font-bold text-sm text-white">Course Curriculum</h3>
+                  <span className="text-xs text-gray-400">
+                    {completedCount} of {totalLessons} completed ({completionPercentage}%)
+                  </span>
+                </div>
+                <button
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  className="p-1 text-gray-400 hover:text-white rounded"
+                  aria-label="Close curriculum sidebar"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-gray-800/60">
+                {sections.map((section, sIdx) => (
+                  <div key={sIdx} className="py-2">
+                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-950/40">
+                      {section.title}
+                    </div>
+
+                    <div>
+                      {section.lessons.map((item) => {
+                        const isActive = item.id === lessonId;
+                        const isItemCompleted = completedLessonIdMap.get(item.id);
+
+                        return (
+                          <Link
+                            key={item.id}
+                            href={`/learn/${courseId}/${item.id}`}
+                            onClick={() => setIsMobileDrawerOpen(false)}
+                            className={`px-4 py-3 flex items-start gap-3 transition-colors ${isActive
                               ? "bg-blue-600/20 text-blue-200 border-l-4 border-blue-500"
                               : "hover:bg-gray-800/60 text-gray-300 hover:text-white"
-                          }`}
-                        >
-                          {/* Completion / Play Icon */}
-                          <div className="mt-0.5 shrink-0">
-                            {isItemCompleted ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                            ) : isActive ? (
-                              <Play className="w-3.5 h-3.5 text-blue-400 fill-current" />
-                            ) : (
-                              <Circle className="w-3.5 h-3.5 text-gray-600" />
-                            )}
-                          </div>
+                              }`}
+                          >
+                            <div className="mt-0.5 shrink-0">
+                              {isItemCompleted ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              ) : isActive ? (
+                                <Play className="w-3.5 h-3.5 text-blue-400 fill-current" />
+                              ) : (
+                                <Circle className="w-3.5 h-3.5 text-gray-600" />
+                              )}
+                            </div>
 
-                          <div className="flex-1 min-w-0">
-                            <span className="text-xs font-medium block truncate">
-                              {item.title}
-                            </span>
-                            <span className="text-[11px] text-gray-500 font-mono">
-                              {formatSeconds(item.duration_seconds)}
-                            </span>
-                          </div>
-                        </Link>
-                      );
-                    })}
+                            <div className="flex-1 min-w-0">
+                              <span className="text-xs font-medium block truncate">
+                                {item.title}
+                              </span>
+                              <span className="text-[11px] text-gray-500 font-mono">
+                                {formatSeconds(item.duration_seconds)}
+                              </span>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </aside>
+                ))}
+              </div>
+            </aside>
+          </>
         )}
       </div>
     </div>

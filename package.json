@@ -2,7 +2,7 @@
   "name": "educore",
   "version": "0.1.0",
   "private": true,
-  "description": "EduCore — Enterprise Learning Management System Capstone (Sprint 14 Walking Skeleton)",
+  "description": "EduCore — Enterprise Learning Management System (Next.js 16, Supabase, Analytics, and Server-Side Gemini AI Practice Quizzes)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,6 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@hookform/resolvers": "^7.0.7",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
@@ -25,6 +26,7 @@
     "react-dom": "19.3.0",
     "react-hook-form": "^7.92.0",
     "recharts": "^3.11.2",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

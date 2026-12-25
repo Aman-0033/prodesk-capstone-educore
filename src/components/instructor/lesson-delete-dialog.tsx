@@ -102,7 +102,7 @@ export function LessonDeleteDialog({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
           <Button
             type="button"
             variant="outline"

@@ -396,7 +396,7 @@ export function CourseForm({
         {/* Publication Status (Edit mode only) */}
         {isEdit && (
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-4 bg-gray-50/50 dark:bg-gray-800/40 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label htmlFor="status" className="font-semibold text-sm">
                   Publication Status
@@ -436,7 +436,7 @@ export function CourseForm({
         )}
 
         {/* Submit Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
           <Button
             asChild
             type="button"

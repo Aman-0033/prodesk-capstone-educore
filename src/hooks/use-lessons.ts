@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { queryKeys } from "../lib/query-keys";
 import {
   createLesson,
@@ -46,12 +47,16 @@ export function useCreateLesson() {
   return useMutation<Lesson, Error, CreateLessonInput>({
     mutationFn: (input) => createLesson(input),
     onSuccess: (newLesson) => {
+      toast.success("Lesson added to curriculum");
       queryClient.invalidateQueries({
         queryKey: queryKeys.lessons.byCourse(newLesson.course_id),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(newLesson.course_id),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to create lesson: ${err.message}`);
     },
   });
 }
@@ -65,6 +70,7 @@ export function useUpdateLesson() {
   return useMutation<Lesson, Error, { lessonId: string; input: UpdateLessonInput }>({
     mutationFn: ({ lessonId, input }) => updateLesson(lessonId, input),
     onSuccess: (updated) => {
+      toast.success("Lesson updated successfully");
       queryClient.invalidateQueries({
         queryKey: queryKeys.lessons.detail(updated.id),
       });
@@ -74,6 +80,9 @@ export function useUpdateLesson() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(updated.course_id),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to update lesson: ${err.message}`);
     },
   });
 }
@@ -87,6 +96,7 @@ export function useDeleteLesson() {
   return useMutation<void, Error, { lessonId: string; courseId: string }>({
     mutationFn: ({ lessonId }) => deleteLesson(lessonId),
     onSuccess: (_, { lessonId, courseId }) => {
+      toast.success("Lesson deleted successfully");
       queryClient.invalidateQueries({
         queryKey: queryKeys.lessons.byCourse(courseId),
       });
@@ -96,6 +106,9 @@ export function useDeleteLesson() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(courseId),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to delete lesson: ${err.message}`);
     },
   });
 }
@@ -113,12 +126,16 @@ export function useReorderLessons() {
   >({
     mutationFn: ({ courseId, updates }) => reorderLessons(courseId, updates),
     onSuccess: (_, { courseId }) => {
+      toast.success("Lesson order updated");
       queryClient.invalidateQueries({
         queryKey: queryKeys.lessons.byCourse(courseId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.courses.detail(courseId),
       });
+    },
+    onError: (err) => {
+      toast.error(`Failed to reorder lessons: ${err.message}`);
     },
   });
 }

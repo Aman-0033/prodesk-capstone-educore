@@ -113,7 +113,7 @@ export function LearnerDashboard({ serverUser }: LearnerDashboardProps) {
   return (
     <div className="space-y-8" data-testid="learner-dashboard-view">
       {/* Top Banner / Welcome Bar */}
-      <div className="rounded-2xl bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-8 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="rounded-2xl bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-5 sm:p-8 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
@@ -202,9 +202,9 @@ export function LearnerDashboard({ serverUser }: LearnerDashboardProps) {
       {/* Error state */}
       {enrollmentsError && (
         <Alert variant="error" title="Failed to load learner enrollments">
-          <div className="flex items-center justify-between mt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
             <span>{enrollmentsError.message}</span>
-            <Button size="sm" variant="outline" onClick={() => refetchEnrollments()}>
+            <Button size="sm" variant="outline" onClick={() => refetchEnrollments()} className="self-start sm:self-auto">
               Retry
             </Button>
           </div>
@@ -290,7 +290,7 @@ export function LearnerDashboard({ serverUser }: LearnerDashboardProps) {
 
         {/* Empty state */}
         {!isLoading && !enrollmentsError && enrolledSummaries.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900/60 p-12 text-center space-y-4">
+          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900/60 p-8 sm:p-12 text-center space-y-4">
             <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 mx-auto flex items-center justify-center">
               <GraduationCap className="w-7 h-7" />
             </div>
@@ -299,7 +299,7 @@ export function LearnerDashboard({ serverUser }: LearnerDashboardProps) {
                 No course enrollments yet
               </h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                You have not registered for any courses. Discover our catalog of production-grade engineering curricula to begin.
+                You&apos;re not enrolled in any courses yet. Explore the course catalog.
               </p>
             </div>
             <Link href="/courses">

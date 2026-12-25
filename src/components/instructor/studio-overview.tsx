@@ -45,7 +45,7 @@ export function StudioOverview() {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/30 text-blue-200 border border-blue-400/30">
               <Sparkles className="w-3.5 h-3.5 text-blue-300" />
-              <span>Sprint 15 Instructor Workspace</span>
+              <span>Instructor Workspace</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Welcome to Instructor Studio, {storeUser?.name || "Instructor"}!

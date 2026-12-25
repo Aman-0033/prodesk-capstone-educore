@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -37,7 +38,9 @@ export function CoverUploader({
     // 1. Client-side validation before network request
     const validation = validateCourseCoverFile(file);
     if (!validation.valid) {
-      setErrorMessage(validation.error || "Invalid image file");
+      const msg = validation.error || "Invalid image file";
+      setErrorMessage(msg);
+      toast.error(msg);
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -55,9 +58,11 @@ export function CoverUploader({
       // The previous cover is only cleaned up after the database record has successfully updated.
       onCoverChange(publicUrl);
       setSuccessMessage("Cover image uploaded. Save course to apply changes.");
+      toast.success("Cover image uploaded successfully");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to upload image";
       setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -74,6 +79,7 @@ export function CoverUploader({
     // The previous cover reference will be cleared upon successful database update.
     onCoverChange(null);
     setSuccessMessage("Cover image removed from draft. Save course to apply changes.");
+    toast.info("Cover image removed from draft");
   };
 
   return (
@@ -113,12 +119,12 @@ export function CoverUploader({
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Cover image active</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
